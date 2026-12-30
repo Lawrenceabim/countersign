@@ -1,0 +1,69 @@
+# Countersign
+
+Decide which AI systems your organisation may use, on what conditions, and prove later why.
+
+Countersign is for organisations that **use** AI systems, mostly bought from vendors. It will keep a
+register of those systems, help to classify them under the EU AI Act, link safeguards to evidence, and
+record who approved what and on which facts. When one of those facts changes, it will show which
+approvals are affected.
+
+**Status: in development.** The start page, the API's health check and the database run today. Sign-in,
+the register and approvals do not exist yet. Countersign does not give legal advice, does not certify
+compliance and does not monitor AI models in production.
+
+## Run it
+
+You need [Docker](https://docs.docker.com/get-docker/), and ports 3000 and 5432 free.
+
+```sh
+git clone https://github.com/Lawrenceabim/countersign
+cd countersign
+docker compose up --build
+```
+
+Open <http://localhost:3000>. The bottom of the page says whether the API and database are running.
+Stop with `Ctrl+C`. `docker compose down --volumes` also deletes the local data.
+
+## Work on the code
+
+You need [uv](https://docs.astral.sh/uv/) and Node.js 22 or newer. If Docker is running the whole
+stack, stop it first, because both use port 3000.
+
+```sh
+docker compose up -d db
+
+# API, in one terminal
+cd backend
+export DJANGO_DEBUG=true
+uv run python manage.py runserver
+
+# Site, in another
+cd frontend
+npm ci
+npm run dev
+```
+
+Checks, the same as those that run on every pull request:
+
+```sh
+cd backend
+export DJANGO_DEBUG=true
+uv run ruff check . && uv run ruff format --check . && uv run mypy . && uv run pytest
+
+cd frontend
+npm run check && npm test && npm run build
+```
+
+## How it fits together
+
+| Part | Folder | Notes |
+| --- | --- | --- |
+| Site | `frontend/` | React and TypeScript. nginx serves it and passes `/api/` on to the API. |
+| 3D courtroom | `frontend/src/scene/` | Three.js. `balance.ts` holds the movement and is tested. `courtroom.ts` draws it. |
+| API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
+| Database | | PostgreSQL 17 |
+
+The site works without the 3D scene. People who ask their device for less motion see a still picture,
+and a browser without WebGL shows the page alone.
+
+The reasons behind the main choices are in [docs/adr](docs/adr).
