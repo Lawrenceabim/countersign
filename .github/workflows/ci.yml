@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: backend }
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_DB: countersign, POSTGRES_USER: countersign, POSTGRES_PASSWORD: countersign }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U countersign" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_DEBUG: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with: { enable-cache: true }
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      - name: No missing migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run pytest
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run: { working-directory: frontend }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  stack:
+    name: Whole stack from a fresh copy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --wait --wait-timeout 240
+      - name: The site answers and reaches the API and database
+        run: |
+          curl --fail --silent --show-error --retry 10 --retry-all-errors http://localhost:3000/ | grep "Countersign"
+          curl --fail --silent --show-error http://localhost:3000/api/v1/health | grep '"database":"ok"'
+      - name: Health turns red when the database stops
+        run: |
+          docker compose stop db
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:3000/api/v1/health)" = 503
+      - if: failure()
+        run: docker compose ps --all && docker compose logs --no-color

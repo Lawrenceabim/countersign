@@ -1,0 +1,44 @@
+@import "@fontsource-variable/archivo/wdth.css";
+@import "tailwindcss";
+
+/* Cobalt is the brand field. Yellow means "act here" or "this is open", nothing else. */
+@theme {
+  --font-sans: "Archivo Variable", Arial, sans-serif;
+  --color-cobalt: #1f2bd6;
+  --color-ink: #0d1040;
+  --color-signal: #ffd21f;
+  --color-tier-transparent: #b9c1ff;
+  --color-tier-none: #7f8bff;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-white font-sans text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-signal);
+    outline-offset: 3px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@utility display {
+  font-stretch: 118%;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.02;
+}
+
+@utility gutter {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 4vw, 3rem);
+}
