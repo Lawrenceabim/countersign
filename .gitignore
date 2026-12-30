@@ -8,3 +8,10 @@ node_modules/
 dist/
 *.tsbuildinfo
 .DS_Store
+
+# Made by the scripts in sculpture/
+sculpture/mh/
+sculpture/*.npz
+sculpture/*.npy
+sculpture/*.png
+sculpture/justice.bin

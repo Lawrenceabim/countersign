@@ -2,25 +2,21 @@ type Tier = { name: string; systems: { name: string; open?: boolean }[]; look: s
 
 /** Sample data. The real pyramid is filled from confirmed classifications in phase 3. */
 const TIERS: Tier[] = [
-  {
-    name: "Prohibited",
-    systems: [{ name: "Emotion analysis" }],
-    look: "bg-ink text-white",
-  },
+  { name: "Prohibited", systems: [{ name: "Emotion analysis" }], look: "bg-bone text-ink" },
   {
     name: "High-risk",
     systems: [{ name: "CV screening tool", open: true }],
-    look: "bg-white text-ink",
+    look: "bg-stone text-ink",
   },
   {
     name: "Must be transparent",
     systems: [{ name: "Customer chatbot", open: true }],
-    look: "bg-tier-transparent text-ink",
+    look: "bg-[#6b594c] text-bone",
   },
   {
     name: "No specific duties found",
     systems: [{ name: "Fraud detection" }, { name: "Claims triage" }],
-    look: "bg-tier-none text-ink",
+    look: "bg-walnut text-bone",
   },
 ];
 
@@ -35,20 +31,20 @@ export function slope(index: number, count: number): string {
 
 export function RiskPyramid() {
   return (
-    <ul aria-label="Example AI systems by EU AI Act level" className="flex flex-col gap-[5px]">
+    <ul aria-label="Example AI systems by EU AI Act level" className="flex flex-col gap-1">
       {TIERS.map((tier, index) => (
         <li
           key={tier.name}
           style={{ clipPath: slope(index, TIERS.length) }}
-          className={`flex min-h-24 flex-col items-center justify-center gap-2 text-center ${tier.look}`}
+          className={`flex min-h-27 flex-col items-center justify-center gap-2 text-center ${tier.look}`}
         >
-          <strong className="text-[15px] leading-tight">{tier.name}</strong>
+          <strong className="font-semibold text-[15px] leading-tight">{tier.name}</strong>
           <span className="flex flex-wrap justify-center gap-1.5">
             {tier.systems.map((system) => (
               <span
                 key={system.name}
-                className={`rounded-full border-[1.5px] border-ink px-3 py-0.5 font-bold text-[13px] text-ink ${
-                  system.open ? "bg-signal" : "bg-white"
+                className={`rounded-sm px-2.5 py-0.5 font-medium text-[13px] ${
+                  system.open ? "bg-copper text-ink" : "bg-night text-bone"
                 }`}
               >
                 {system.name}

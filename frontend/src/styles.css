@@ -1,44 +1,44 @@
-@import "@fontsource-variable/archivo/wdth.css";
+@import "@fontsource-variable/archivo/wght.css";
+@import "@fontsource/marcellus/latin-400.css";
+@import "@fontsource/marcellus/latin-ext-400.css";
 @import "tailwindcss";
 
-/* Cobalt is the brand field. Yellow means "act here" or "this is open", nothing else. */
+/* A courtroom at night: black, browns and stone. Copper means "this is open", nothing else. */
 @theme {
   --font-sans: "Archivo Variable", Arial, sans-serif;
-  --color-cobalt: #1f2bd6;
-  --color-ink: #0d1040;
-  --color-signal: #ffd21f;
-  --color-tier-transparent: #b9c1ff;
-  --color-tier-none: #7f8bff;
+  --font-display: "Marcellus", Georgia, serif;
+  --color-night: #0d0a08;
+  --color-umber: #1a1310;
+  --color-walnut: #35271f;
+  --color-stone: #b5a99c;
+  --color-bone: #efe8de;
+  --color-ink: #17110d;
+  --color-copper: #d98a55;
 }
 
 @layer base {
   html {
-    scroll-behavior: smooth;
+    background: var(--color-night);
   }
   body {
-    @apply bg-white font-sans text-ink antialiased;
+    @apply bg-night font-sans text-bone antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display;
+    line-height: 1.06;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
   :focus-visible {
-    outline: 3px solid var(--color-signal);
-    outline-offset: 3px;
+    outline: 2px solid var(--color-copper);
+    outline-offset: 4px;
   }
-  @media (prefers-reduced-motion: reduce) {
-    html {
-      scroll-behavior: auto;
-    }
-  }
-}
-
-@utility display {
-  font-stretch: 118%;
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  line-height: 1.02;
 }
 
 @utility gutter {
   width: 100%;
-  max-width: 80rem;
+  max-width: 84rem;
   margin-inline: auto;
-  padding-inline: clamp(1rem, 4vw, 3rem);
+  padding-inline: clamp(1.25rem, 5vw, 4rem);
 }

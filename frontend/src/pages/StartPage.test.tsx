@@ -19,7 +19,7 @@ describe("StartPage", () => {
     answer(200, { status: "ok", database: "ok" });
     render(<StartPage />);
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("before the bench");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("gets a hearing");
     await screen.findByText("The service and its database are running.");
   });
 

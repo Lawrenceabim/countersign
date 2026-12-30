@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg" />
+  <img src="docs/brand/logo-on-light.svg" alt="" width="64" />
+</picture>
+
 # Countersign
 
 Decide which AI systems your organisation may use, on what conditions, and prove later why.
@@ -6,6 +11,8 @@ Countersign is for organisations that **use** AI systems, mostly bought from ven
 register of those systems, help to classify them under the EU AI Act, link safeguards to evidence, and
 record who approved what and on which facts. When one of those facts changes, it will show which
 approvals are affected.
+
+![The start page: Lady Justice holds a sword and scales in a dark hall](docs/brand/start-page.jpg)
 
 **Status: in development.** The start page, the API's health check and the database run today. Sign-in,
 the register and approvals do not exist yet. Countersign does not give legal advice, does not certify
@@ -59,11 +66,12 @@ npm run check && npm test && npm run build
 | Part | Folder | Notes |
 | --- | --- | --- |
 | Site | `frontend/` | React and TypeScript. nginx serves it and passes `/api/` on to the API. |
-| 3D courtroom | `frontend/src/scene/` | Three.js. `balance.ts` holds the movement and is tested. `courtroom.ts` draws it. |
+| 3D scene | `frontend/src/scene/` | Three.js. `story.ts` holds the timeline and is tested. `justice.ts` draws it. |
+| Statue | `sculpture/` | Python scripts that make the Lady Justice model. The site doesn't need them. |
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
 | Database | | PostgreSQL 17 |
 
-The site works without the 3D scene. People who ask their device for less motion see a still picture,
+The site works without the 3D scene. People who ask their device for less motion see still pictures,
 and a browser without WebGL shows the page alone.
 
 The reasons behind the main choices are in [docs/adr](docs/adr).

@@ -1,94 +1,118 @@
+import { useRef } from "react";
+import { DecisionRecord } from "../components/DecisionRecord";
+import { Logo } from "../components/Logo";
 import { RiskPyramid } from "../components/RiskPyramid";
 import { ServiceStatus } from "../components/ServiceStatus";
-import { CourtroomScene } from "../scene/CourtroomScene";
+import { JusticeScene } from "../scene/JusticeScene";
 
-const STEPS = [
-  ["Register", "Describe the system, its vendor, its data and the people it affects."],
-  ["Classify", "See which EU AI Act rule applies and why. A reviewer confirms it."],
-  ["Safeguard", "Assign controls and attach the exact documents that support them."],
-  ["Countersign", "A second person approves, sets conditions or says no."],
+/** One chapter for each moment in `scene/story.ts`, after the opening. */
+const CHAPTERS = [
+  [
+    "An AI system asks to be used",
+    "Register what it does, who built it, which data it touches and who it affects.",
+  ],
+  [
+    "Evidence goes on the other side",
+    "Each safeguard points to the exact version of the document that supports it.",
+  ],
+  [
+    "Someone else signs",
+    "The person who asks can’t be the person who approves. The reasons stay on record.",
+  ],
+  [
+    "Then the vendor changes the model",
+    "Countersign knows what each approval rested on. When part of that changes, the approval is open again.",
+  ],
 ] as const;
 
 export function StartPage() {
+  const chapters = useRef<HTMLElement>(null);
   return (
     <>
-      <header className="relative isolate overflow-hidden bg-cobalt text-white">
-        <CourtroomScene className="absolute inset-0 -z-10 h-full w-full max-lg:top-auto max-lg:bottom-0 max-lg:h-[26rem]" />
-        <div className="gutter flex min-h-[min(54rem,100svh)] flex-col max-lg:pb-[24rem]">
-          <div className="flex items-center gap-2.5 py-4">
-            <img src="./icon.svg" alt="" width="30" height="28" />
-            <span className="display text-xl">Countersign</span>
-          </div>
-          <div className="my-auto max-w-[35rem] py-10">
-            <p className="font-semibold text-lg">AI governance and risk management</p>
-            <h1 className="display mt-3 text-[clamp(2.6rem,5.6vw,4.9rem)]">
-              Put your AI systems before the bench
-            </h1>
-            <p className="mt-6 max-w-[34ch] text-xl leading-snug">
-              Weigh each one against its evidence. A second person signs, and the reasons stay on
-              record.
-            </p>
-            <a
-              href="#how"
-              className="mt-8 inline-flex min-h-13 items-center rounded bg-signal px-6 font-semibold text-ink"
-            >
-              See how it works
-            </a>
-          </div>
-        </div>
-      </header>
-
       <main>
-        <section id="how" className="gutter py-14 lg:py-20">
-          <h2 className="display max-w-[20ch] text-[clamp(1.9rem,4vw,2.9rem)]">
-            From “can we use this?” to an answer you can defend
-          </h2>
-          <ol className="mt-11 grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
-            {STEPS.map(([name, text]) => (
-              <li key={name} className="border-cobalt border-t-6 pt-3.5">
-                <strong className="display text-xl">{name}</strong>
-                <p className="mt-1.5">{text}</p>
-              </li>
+        <section ref={chapters} className="relative" aria-label="How a decision is made">
+          <div className="sticky top-0 h-svh overflow-hidden">
+            <JusticeScene chapters={chapters} />
+            {/* Keeps the words readable over the scene. */}
+            <div className="absolute inset-0 bg-linear-to-t from-35% from-night/95 to-60% to-transparent lg:bg-linear-to-r lg:from-15% lg:from-night/80 lg:to-55%" />
+          </div>
+
+          <div className="-mt-[100svh] relative">
+            <div className="gutter flex min-h-svh flex-col">
+              <header className="py-6 lg:py-8">
+                <Logo />
+              </header>
+              <div className="mt-auto max-w-[37rem] pb-10 lg:my-auto lg:pb-28">
+                <h1 className="text-[clamp(2.7rem,6vw,5.4rem)]">Every AI system gets a hearing</h1>
+                <p className="mt-5 max-w-[36ch] text-lg text-stone leading-snug lg:mt-7 lg:text-xl">
+                  Decide which AI your organisation may use, on what conditions, and prove later
+                  why.
+                </p>
+                <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 lg:mt-9">
+                  <a
+                    href="#record"
+                    className="inline-flex min-h-12 items-center bg-bone px-6 font-semibold text-ink transition-colors hover:bg-white"
+                  >
+                    See a decision record
+                  </a>
+                  <p className="text-stone">or scroll to follow one case</p>
+                </div>
+              </div>
+            </div>
+            {CHAPTERS.map(([title, text]) => (
+              <div key={title} className="gutter flex min-h-svh items-end lg:items-center">
+                <div className="max-w-[30rem] pb-14 lg:pb-0">
+                  <h2 className="text-[clamp(2.1rem,4.4vw,3.8rem)]">{title}</h2>
+                  <p className="mt-4 max-w-[38ch] text-lg text-stone leading-snug lg:mt-6 lg:text-xl">
+                    {text}
+                  </p>
+                </div>
+              </div>
             ))}
-          </ol>
+          </div>
         </section>
 
-        <section className="bg-cobalt text-white">
-          <div className="gutter grid items-center gap-10 py-14 lg:grid-cols-2 lg:gap-16 lg:py-20">
-            <RiskPyramid />
+        <section id="record" className="relative bg-umber">
+          <div className="gutter grid items-center gap-12 py-20 lg:grid-cols-[1fr_1.1fr] lg:gap-20 lg:py-32">
             <div>
-              <h2 className="display text-[clamp(1.9rem,4vw,2.9rem)]">
-                Every AI system has a place in the law
+              <h2 className="text-[clamp(2.1rem,4.4vw,3.6rem)]">
+                An answer you can show an auditor
               </h2>
-              <p className="mt-5 max-w-[52ch] text-lg">
-                Each system sits at the highest EU AI Act level found, with the article that put it
-                there. Yellow means that something is still open. These systems are invented
-                examples.
+              <p className="mt-6 max-w-[44ch] text-lg text-stone">
+                Every decision becomes one page: what was approved, for whom, until when, on which
+                facts, and by whom. Nobody can edit it afterwards. A new decision replaces it.
+              </p>
+            </div>
+            <DecisionRecord />
+          </div>
+        </section>
+
+        <section className="bg-night">
+          <div className="gutter grid items-center gap-12 py-20 lg:grid-cols-[1.1fr_1fr] lg:gap-20 lg:py-32">
+            <RiskPyramid />
+            <div className="max-lg:order-first">
+              <h2 className="text-[clamp(2.1rem,4.4vw,3.6rem)]">Know where each system stands</h2>
+              <p className="mt-6 max-w-[44ch] text-lg text-stone">
+                Each system sits at the highest EU AI Act level that a reviewer has confirmed, next
+                to the article that put it there. Copper means that something is still open. These
+                systems are invented examples.
               </p>
             </div>
           </div>
         </section>
-
-        <section className="bg-signal">
-          <div className="gutter grid items-center gap-6 py-14 lg:grid-cols-2 lg:gap-16 lg:py-20">
-            <h2 className="display text-[clamp(1.9rem,4vw,2.9rem)]">
-              The vendor changes the model. Your approval notices.
-            </h2>
-            <p className="text-lg">
-              Each decision remembers the model, data, safeguards and documents it rested on. When
-              one of them moves, Countersign shows which approval is affected and asks for a new
-              decision.
-            </p>
-          </div>
-        </section>
       </main>
 
-      <footer className="gutter flex flex-wrap justify-between gap-x-8 gap-y-2 py-7 text-sm">
-        <p>
-          In development: this page describes the planned product. It is not legal advice and does
-          not certify compliance.
-        </p>
-        <ServiceStatus />
+      <footer className="border-walnut border-t bg-night">
+        <div className="gutter flex flex-wrap items-center justify-between gap-x-10 gap-y-5 py-10 text-[15px] text-stone">
+          <span className="text-bone">
+            <Logo />
+          </span>
+          <p className="max-w-[60ch]">
+            In development. This page describes the planned product. It is not legal advice and does
+            not certify compliance.
+          </p>
+          <ServiceStatus />
+        </div>
       </footer>
     </>
   );
