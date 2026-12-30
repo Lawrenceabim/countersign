@@ -9,7 +9,7 @@ const PALE = 0xb9c1ff;
 
 const ARM = 2.15;
 const CHAIN = 1.75;
-const BEAM_Y = 3.9;
+const BEAM_Y = 4.1;
 
 const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material) => {
   const result = new THREE.Mesh(geometry, material);

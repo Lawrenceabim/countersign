@@ -2,7 +2,7 @@
 
 export const DOCUMENTS = 5;
 /** Tilt in radians when the AI system has no evidence on the other side. */
-export const UNBALANCED = 0.3;
+export const UNBALANCED = 0.24;
 const SECONDS_BETWEEN = 0.55;
 const FALL_SECONDS = 0.7;
 const START_DELAY = 0.9;
