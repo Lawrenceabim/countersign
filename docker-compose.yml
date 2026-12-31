@@ -18,9 +18,12 @@ services:
 
   api:
     build: ./backend
+    command: sh -c "python manage.py migrate --noinput && exec uvicorn config.asgi:application --host 0.0.0.0 --port 8000"
     environment:
       DJANGO_DEBUG: "true"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      # nginx in the web container.
+      DJANGO_TRUSTED_PROXIES: "1"
       POSTGRES_HOST: db
       POSTGRES_DB: ${POSTGRES_DB:-countersign}
       POSTGRES_USER: ${POSTGRES_USER:-countersign}

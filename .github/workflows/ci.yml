@@ -65,6 +65,17 @@ jobs:
         run: |
           curl --fail --silent --show-error --retry 10 --retry-all-errors http://localhost:3000/ | grep "Countersign"
           curl --fail --silent --show-error http://localhost:3000/api/v1/health | grep '"database":"ok"'
+      - name: A new account can sign in through the site
+        run: |
+          printf 'a long test phrase\na long test phrase\n' |
+            docker compose exec -T api python manage.py create_account ci@example.com "CI"
+          session=http://localhost:3000/api/v1/session
+          curl --fail --silent --show-error --cookie-jar jar "$session"
+          token="$(awk '$6 == "csrf" { print $7 }' jar)"
+          curl --fail --silent --show-error --cookie jar --cookie-jar jar "$session" \
+            --header "X-CSRFToken: $token" --header "Origin: http://localhost:3000" \
+            --json '{"email": "ci@example.com", "password": "a long test phrase"}'
+          curl --fail --silent --show-error --cookie jar "$session" | grep '"email":"ci@example.com"'
       - name: Health turns red when the database stops
         run: |
           docker compose stop db

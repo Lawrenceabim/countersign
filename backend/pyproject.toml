@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Governance decisions about AI systems, with the basis they rested on"
 requires-python = ">=3.13"
 dependencies = [
+    "argon2-cffi>=25.1.0",
     "django>=5.2,<5.3",
     "djangorestframework>=3.18,<4",
     "psycopg[binary]>=3.3,<4",
@@ -31,6 +32,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "DJ", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]
+"**/migrations/*.py" = ["RUF012"]
 
 [tool.mypy]
 python_version = "3.13"

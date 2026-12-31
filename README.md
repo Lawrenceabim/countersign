@@ -14,7 +14,7 @@ approvals are affected.
 
 ![The start page: Lady Justice holds a sword and scales in a dark hall](docs/brand/start-page.jpg)
 
-**Status: in development.** The start page, the API's health check and the database run today. Sign-in,
+**Status: in development.** The start page and accounts with sign-in run today. Organisations,
 the register and approvals do not exist yet. Countersign does not give legal advice, does not certify
 compliance and does not monitor AI models in production.
 
@@ -29,6 +29,14 @@ docker compose up --build
 ```
 
 Open <http://localhost:3000>. The bottom of the page says whether the API and database are running.
+
+There is no public sign-up. Create an account from a second terminal, then sign in at
+<http://localhost:3000/account>. The command asks for a password of at least 12 characters.
+
+```sh
+docker compose exec api python manage.py create_account you@example.com "Your Name"
+```
+
 Stop with `Ctrl+C`. `docker compose down --volumes` also deletes the local data.
 
 ## Work on the code
@@ -42,6 +50,7 @@ docker compose up -d db
 # API, in one terminal
 cd backend
 export DJANGO_DEBUG=true
+uv run python manage.py migrate
 uv run python manage.py runserver
 
 # Site, in another
@@ -69,6 +78,7 @@ npm run check && npm test && npm run build
 | 3D scene | `frontend/src/scene/` | Three.js. `story.ts` holds the timeline and is tested. `justice.ts` draws it. |
 | Statue | `sculpture/` | Python scripts that make the Lady Justice model. The site doesn't need them. |
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
+| Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
 | Database | | PostgreSQL 17 |
 
 The site works without the 3D scene. People who ask their device for less motion see still pictures,
