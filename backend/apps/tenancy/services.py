@@ -27,6 +27,10 @@ INVITATION_LIFE = timedelta(days=7)
 class Refused(Exception):
     """A rule forbids this. The message is written for the person who tried."""
 
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
 
 class InvitationGone(Exception):
     """The link is unknown, used, withdrawn or expired. We don't say which."""
@@ -47,7 +51,7 @@ def _lock(organisation_id: UUID) -> Organisation:
 
 def _checked(roles: Collection[str]) -> list[str]:
     if problem := roles_problem(roles):
-        raise Refused(problem)
+        raise Refused("invalid_roles", problem)
     return [role for role in Role.values if role in roles]
 
 
@@ -73,7 +77,9 @@ def _keep_an_admin(member: Membership) -> None:
         organisation_id=member.organisation_id, roles__contains=[Role.ADMIN.value]
     ).exclude(pk=member.pk)
     if Role.ADMIN in member.roles and not others.exists():
-        raise Refused("This is the only administrator. Make someone else one first.")
+        raise Refused(
+            "last_administrator", "This is the only administrator. Make someone else one first."
+        )
 
 
 @transaction.atomic
@@ -104,7 +110,7 @@ def change_roles(actor: Membership, member_id: UUID, roles: Collection[str]) -> 
     )
     if member.pk == actor.pk:
         # Otherwise an administrator could make themselves an approver without anyone noticing.
-        raise Refused("You can't change your own roles. Ask another administrator.")
+        raise Refused("own_roles", "You can't change your own roles. Ask another administrator.")
     wanted = _checked(roles)
     if Role.ADMIN not in wanted:
         _keep_an_admin(member)
@@ -134,7 +140,7 @@ def invite(actor: Membership, email: str, roles: Collection[str]) -> tuple[Invit
     email = clean_email(email)
     wanted = _checked(roles)
     if Membership.objects.filter(organisation_id=actor.organisation_id, user__email=email).exists():
-        raise Refused("This person is already a member.")
+        raise Refused("already_member", "This person is already a member.")
     token = secrets.token_urlsafe(32)
     # A new invitation replaces the old one, whose link then stops working.
     old = Invitation.objects.filter(organisation_id=actor.organisation_id, email=email).first()
@@ -202,7 +208,9 @@ def accept_invitation(token: str, user: User | None, name: str, password: str) -
         validate_password(password, User(email=invitation.email, name=name))
         user = User.objects.create_user(invitation.email, name, password)
     elif user.email != invitation.email:
-        raise Refused(f"This invitation is for {invitation.email}. Sign out first to use it.")
+        raise Refused(
+            "other_address", f"This invitation is for {invitation.email}. Sign out first to use it."
+        )
     member = Membership.objects.create(
         organisation_id=invitation.organisation_id, user=user, roles=invitation.roles
     )

@@ -36,6 +36,13 @@ def as_server() -> Iterator[None]:
             cursor.execute("RESET ROLE")
 
 
+def without_number(answer: Any) -> Any:
+    """An error answer without its request number, to see whether two answers look the same."""
+    body = answer.json()
+    assert body.pop("request_id") == answer["X-Request-ID"]
+    return body
+
+
 @pytest.fixture(autouse=True)
 def requests_use_the_server_account(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch

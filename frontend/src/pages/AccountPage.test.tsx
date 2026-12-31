@@ -104,7 +104,10 @@ describe("AccountPage", () => {
   it("puts the reason next to the password that was refused", async () => {
     api({
       "GET session": [200, { user: MARA }],
-      "PUT account/password": [400, { new_password: ["Too common."] }],
+      "PUT account/password": [
+        400,
+        { detail: "Check.", fields: { new_password: ["Too common."] } },
+      ],
     });
     render(<AccountPage />);
     const field = await screen.findByLabelText("New password");

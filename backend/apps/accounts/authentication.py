@@ -1,6 +1,7 @@
 from typing import Any
 
 from rest_framework.authentication import SessionAuthentication
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.request import Request
 
 
@@ -18,6 +19,13 @@ class CookieSession(SessionAuthentication):
         if user is None or not user.is_active:
             return None
         return (user, None)
+
+    def enforce_csrf(self, request: Request) -> None:
+        try:
+            super().enforce_csrf(request)
+        except PermissionDenied as error:
+            # Its own code, because the site can fix this by itself.
+            raise PermissionDenied(str(error.detail), code="csrf_failed") from None
 
     def authenticate_header(self, request: Request) -> str:
         return "Session"

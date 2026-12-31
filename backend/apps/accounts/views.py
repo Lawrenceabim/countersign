@@ -12,6 +12,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.core.errors import Problem
+
 from .models import User
 from .serializers import PasswordChangeSerializer, SignInSerializer, UserSerializer
 from .services import TooManyAttempts, WrongPassword, change_password, sign_in
@@ -37,9 +39,7 @@ class SessionView(APIView):
         except TooManyAttempts as error:
             raise Throttled(wait=error.seconds) from None
         except WrongPassword:
-            raise ValidationError(
-                {"detail": "The email address or password is wrong."}, code="wrong_password"
-            ) from None
+            raise Problem("wrong_password", "The email address or password is wrong.") from None
         return Response({"user": UserSerializer(user).data})
 
     def delete(self, request: Request) -> Response:

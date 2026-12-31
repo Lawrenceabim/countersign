@@ -17,6 +17,8 @@ from apps.tenancy.models import Invitation, Membership, Organisation
 from apps.tenancy.permissions import Role
 from apps.tenancy.services import Refused, create_organisation, remove_member
 
+from .conftest import without_number
+
 pytestmark = pytest.mark.django_db
 
 PASSWORD = "correct horse battery"
@@ -111,7 +113,7 @@ def test_another_organisation_looks_as_if_it_did_not_exist(
             real = call(fill(route, organisation_id=org.pk, **ids))
             invented = call(fill(route, **ids))
             assert real.status_code == 404, (method, route)
-            assert real.content == invented.content
+            assert without_number(real) == without_number(invented)
     assert Membership.objects.filter(pk=admin.pk).exists()
     assert Invitation.objects.filter(pk=invitation.pk).exists()
 
@@ -279,8 +281,8 @@ def test_a_new_person_joins_and_is_signed_in(client: Client, org: Organisation, 
 
 
 def test_the_invited_person_needs_a_name_and_a_good_password(client: Client, token: str) -> None:
-    assert "name" in accept(client, token, password=PASSWORD).json()
-    assert "password" in accept(client, token, name="Nia", password="short").json()
+    assert "name" in accept(client, token, password=PASSWORD).json()["fields"]
+    assert "password" in accept(client, token, name="Nia", password="short").json()["fields"]
     assert not User.objects.filter(email="new@example.com").exists()
     assert Invitation.objects.exists()
 
@@ -319,7 +321,8 @@ def test_expired_withdrawn_and_invented_links_look_the_same(
     withdrawn = accept(client, token, name="Nia", password=PASSWORD)
 
     assert {answer.status_code for answer in (invented, expired, withdrawn)} == {404}
-    assert invented.content == expired.content == withdrawn.content
+    first = without_number(invented)
+    assert without_number(expired) == without_number(withdrawn) == first
 
 
 def test_inviting_again_replaces_the_first_link(

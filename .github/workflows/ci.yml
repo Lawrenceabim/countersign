@@ -81,6 +81,11 @@ jobs:
           docker compose exec -T api python manage.py create_organisation "CI Ltd" ci@example.com
           curl --fail --silent --show-error --cookie jar http://localhost:3000/api/v1/organisations |
             grep '"name":"CI Ltd"'
+      - name: The API's log has the requests, and not what was sent
+        run: |
+          docker compose logs --no-log-prefix api > api.log
+          grep '"message": "request"' api.log
+          if grep -E "ci@example.com|a long test phrase|CI Ltd" api.log; then exit 1; fi
       - name: The API does not start as the owner of the tables
         run: |
           if docker compose run --rm --env POSTGRES_USER=countersign \

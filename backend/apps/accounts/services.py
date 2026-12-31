@@ -9,6 +9,7 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from apps.audit.services import Event, record_for_account
+from apps.core.request_context import note
 
 from .limits import (
     client_address,
@@ -43,7 +44,8 @@ def start_session(request: HttpRequest, user: User) -> None:
     Session.objects.filter(expire_date__lt=timezone.now()).delete()
     request.session[SIGNED_IN_AT] = request.session[SEEN_AT] = int(time.time())
     record_for_account(Event.ACCOUNT_SIGNED_IN, user)
-    logger.info("Signed in: %s", user.pk)
+    note(user_id=user.pk)
+    logger.info("Signed in")
 
 
 def sign_in(request: HttpRequest, email: str, password: str) -> User:
@@ -77,4 +79,4 @@ def change_password(request: HttpRequest, user: User, current: str, new: str) ->
         end_sessions(user, keep=request.session.session_key)
         update_session_auth_hash(request, user)
         record_for_account(Event.ACCOUNT_PASSWORD_CHANGED, user)
-    logger.info("Password changed: %s", user.pk)
+    logger.info("Password changed")
