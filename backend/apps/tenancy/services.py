@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User, clean_email
 
+from .context import act_for_organisation, show_invitation
 from .models import Invitation, Membership, Organisation
 from .permissions import Role, roles_problem
 
@@ -59,7 +60,9 @@ def _keep_an_admin(member: Membership) -> None:
 
 @transaction.atomic
 def create_organisation(name: str, admin: User) -> Organisation:
-    organisation = Organisation.objects.create(name=name.strip())
+    organisation = Organisation(name=name.strip())
+    act_for_organisation(organisation.pk)
+    organisation.save(force_insert=True)
     Membership.objects.create(organisation=organisation, user=admin, roles=[Role.ADMIN.value])
     return organisation
 
@@ -113,10 +116,13 @@ def invite(actor: Membership, email: str, roles: Collection[str]) -> tuple[Invit
     return invitation, token
 
 
+@transaction.atomic
 def find_invitation(token: str) -> Invitation:
+    token_hash = _hash(token)
+    show_invitation(token_hash)
     invitation = (
         Invitation.objects.select_related("organisation")
-        .filter(token_hash=_hash(token), expires_at__gt=timezone.now())
+        .filter(token_hash=token_hash, expires_at__gt=timezone.now())
         .first()
     )
     if invitation is None:
@@ -127,7 +133,9 @@ def find_invitation(token: str) -> Invitation:
 @transaction.atomic
 def accept_invitation(token: str, user: User | None, name: str, password: str) -> Membership:
     """`user` is who is signed in. Without one, this creates the account of the invited person."""
-    _lock(find_invitation(token).organisation_id)
+    organisation_id = find_invitation(token).organisation_id
+    act_for_organisation(organisation_id)
+    _lock(organisation_id)
     invitation = find_invitation(token)  # again, because it may have been used while we waited
     if user is None:
         if User.objects.filter(email=invitation.email).exists():

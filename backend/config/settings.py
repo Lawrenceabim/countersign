@@ -37,8 +37,9 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": env_str("POSTGRES_DB", default="countersign"),
-        "USER": env_str("POSTGRES_USER", default="countersign"),
-        "PASSWORD": env_str("POSTGRES_PASSWORD", default="countersign" if DEBUG else None),
+        # The restricted account from `prepare_database`, never the owner of the tables.
+        "USER": env_str("POSTGRES_USER", default="countersign_app"),
+        "PASSWORD": env_str("POSTGRES_PASSWORD", default="countersign_app" if DEBUG else None),
         "HOST": env_str("POSTGRES_HOST", default="localhost"),
         "PORT": env_int("POSTGRES_PORT", default=5432),
         # A database that does not answer must not hold a request for long.

@@ -50,11 +50,11 @@ stack, stop it first, because both use port 3000.
 
 ```sh
 docker compose up -d db
+docker compose run --rm --build prepare   # again after each new migration
 
 # API, in one terminal
 cd backend
 export DJANGO_DEBUG=true
-uv run python manage.py migrate
 uv run python manage.py runserver
 
 # Site, in another
@@ -84,7 +84,7 @@ npm run check && npm test && npm run build
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
 | Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
 | Organisations | `backend/apps/tenancy/` | Members and invitations. Every rule about who may do what is in `permissions.py`. See [ADR 0009](docs/adr/0009-organisations-and-roles.md). |
-| Database | | PostgreSQL 17 |
+| Database | | PostgreSQL 17. Row-level security keeps organisations apart even if the API forgets to. The API's own account is restricted by the list in `backend/apps/core/database.py`. See [ADR 0010](docs/adr/0010-row-level-security.md). |
 
 The site works without the 3D scenes. People who ask their device for less motion see still pictures,
 and a browser without WebGL shows the page alone.

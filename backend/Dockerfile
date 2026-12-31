@@ -14,4 +14,5 @@ COPY --from=build /opt/venv /opt/venv
 COPY --chown=app:app . .
 USER app
 EXPOSE 8000
-CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000"]
+# It refuses to start with a database account that could see every organisation.
+CMD ["sh", "-c", "python manage.py check_database_account && exec uvicorn config.asgi:application --host 0.0.0.0 --port 8000"]
