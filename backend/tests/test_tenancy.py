@@ -227,7 +227,7 @@ def test_two_administrators_cannot_both_leave_at_the_same_moment() -> None:
     def leave(member: Membership) -> None:
         start.wait()
         try:
-            remove_member(org.pk, member.pk)
+            remove_member(member, member.pk)
             outcomes.append("left")
         except Refused:
             outcomes.append("refused")

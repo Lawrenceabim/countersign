@@ -16,6 +16,9 @@ ACCOUNT = "countersign_test_app"
 def django_db_setup(django_db_setup: None, django_db_blocker: Any) -> None:
     with django_db_blocker.unblock():
         prepare_server_account(ACCOUNT, "only-for-tests")
+        with connection.cursor() as cursor:
+            # Django empties every table after a test that commits. test_audit.py turns it on again.
+            cursor.execute("ALTER TABLE audit_auditevent DISABLE TRIGGER audit_no_truncate")
 
 
 @contextmanager

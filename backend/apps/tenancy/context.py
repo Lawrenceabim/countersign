@@ -32,6 +32,10 @@ def act_for_organisation(organisation_id: UUID) -> None:
     _set(ORGANISATION, str(organisation_id))
 
 
+def close_organisation() -> None:
+    _set(ORGANISATION, "")
+
+
 def show_invitation(token_hash: str) -> None:
     """Lets this transaction see the one invitation whose secret the visitor knows."""
     _set(INVITATION, token_hash)

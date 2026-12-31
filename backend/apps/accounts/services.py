@@ -8,6 +8,8 @@ from django.db import transaction
 from django.http import HttpRequest
 from django.utils import timezone
 
+from apps.audit.services import Event, record_for_account
+
 from .limits import (
     client_address,
     forget,
@@ -31,6 +33,7 @@ class WrongPassword(Exception):
     """Also raised for an unknown address and a closed account, so nobody can tell them apart."""
 
 
+@transaction.atomic
 def start_session(request: HttpRequest, user: User) -> None:
     """Sign in someone whose identity has just been proved."""
     # Django keeps the old key when the same person signs in again. A new one makes a copy of
@@ -39,6 +42,7 @@ def start_session(request: HttpRequest, user: User) -> None:
     login(request, user)
     Session.objects.filter(expire_date__lt=timezone.now()).delete()
     request.session[SIGNED_IN_AT] = request.session[SEEN_AT] = int(time.time())
+    record_for_account(Event.ACCOUNT_SIGNED_IN, user)
     logger.info("Signed in: %s", user.pk)
 
 
@@ -72,4 +76,5 @@ def change_password(request: HttpRequest, user: User, current: str, new: str) ->
         user.save(update_fields=["password"])
         end_sessions(user, keep=request.session.session_key)
         update_session_auth_hash(request, user)
+        record_for_account(Event.ACCOUNT_PASSWORD_CHANGED, user)
     logger.info("Password changed: %s", user.pk)

@@ -39,6 +39,7 @@ from .services import (
     find_invitation,
     invite,
     remove_member,
+    withdraw_invitation,
 )
 
 
@@ -137,7 +138,7 @@ class MemberView(OrganisationScopedView):
         leaving = member_id == self.membership.pk
         if not leaving and not may(Action.MANAGE_MEMBERS, self.membership.roles):
             raise PermissionDenied("Only an administrator can remove someone else.")
-        remove_member(organisation_id, member_id)
+        remove_member(self.membership, member_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -165,7 +166,7 @@ class InvitationView(OrganisationScopedView):
     actions: ClassVar[dict[str, Action]] = {"DELETE": Action.MANAGE_MEMBERS}
 
     def delete(self, request: Request, organisation_id: UUID, invitation_id: UUID) -> Response:
-        Invitation.objects.get(organisation_id=organisation_id, pk=invitation_id).delete()
+        withdraw_invitation(self.membership, invitation_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

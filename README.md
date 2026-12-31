@@ -14,8 +14,8 @@ approvals are affected.
 
 ![The start page: Lady Justice holds a sword and scales in a dark hall](docs/brand/start-page.jpg)
 
-**Status: in development.** The start page, accounts and organisations with members and roles
-run today. The register and approvals do not exist yet. Countersign does not give legal advice, does not certify
+**Status: in development.** The start page, accounts, organisations with members and roles, and
+the audit log run today. The register and approvals do not exist yet. Countersign does not give legal advice, does not certify
 compliance and does not monitor AI models in production.
 
 ## Run it
@@ -84,6 +84,7 @@ npm run check && npm test && npm run build
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
 | Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
 | Organisations | `backend/apps/tenancy/` | Members and invitations. Every rule about who may do what is in `permissions.py`. See [ADR 0009](docs/adr/0009-organisations-and-roles.md). |
+| Audit log | `backend/apps/audit/` | Who did what, saved together with the change. The database refuses to edit or delete it. See [ADR 0011](docs/adr/0011-audit-log.md). |
 | Database | | PostgreSQL 17. Row-level security keeps organisations apart even if the API forgets to. The API's own account is restricted by the list in `backend/apps/core/database.py`. See [ADR 0010](docs/adr/0010-row-level-security.md). |
 
 The site works without the 3D scenes. People who ask their device for less motion see still pictures,

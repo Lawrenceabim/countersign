@@ -15,6 +15,8 @@ ACCESS: dict[str, tuple[str, ...]] = {
     "tenancy_organisation": ("SELECT", "INSERT", "UPDATE"),
     "tenancy_membership": ("SELECT", "INSERT", "UPDATE", "DELETE"),
     "tenancy_invitation": ("SELECT", "INSERT", "UPDATE", "DELETE"),
+    # Append-only. A trigger refuses the rest, even to the owner.
+    "audit_auditevent": ("SELECT", "INSERT"),
     "django_migrations": ("SELECT",),
     # Django creates these, but Countersign has its own roles and doesn't use them.
     "django_content_type": (),
