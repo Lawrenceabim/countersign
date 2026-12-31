@@ -76,6 +76,11 @@ jobs:
             --header "X-CSRFToken: $token" --header "Origin: http://localhost:3000" \
             --json '{"email": "ci@example.com", "password": "a long test phrase"}'
           curl --fail --silent --show-error --cookie jar "$session" | grep '"email":"ci@example.com"'
+      - name: That account can run an organisation
+        run: |
+          docker compose exec -T api python manage.py create_organisation "CI Ltd" ci@example.com
+          curl --fail --silent --show-error --cookie jar http://localhost:3000/api/v1/organisations |
+            grep '"name":"CI Ltd"'
       - name: Health turns red when the database stops
         run: |
           docker compose stop db

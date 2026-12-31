@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import include, path
 
 from apps.accounts.views import OtherSessionsView, PasswordView, SessionView
 from apps.core.views import HealthView
@@ -8,4 +8,5 @@ urlpatterns = [
     path("api/v1/session", SessionView.as_view(), name="session"),
     path("api/v1/session/others", OtherSessionsView.as_view(), name="other-sessions"),
     path("api/v1/account/password", PasswordView.as_view(), name="password"),
+    path("api/v1/", include("apps.tenancy.urls")),
 ]
