@@ -39,8 +39,14 @@ export function StartPage() {
 
           <div className="-mt-[100svh] relative">
             <div className="gutter flex min-h-svh flex-col">
-              <header className="py-6 lg:py-8">
+              <header className="flex items-center justify-between py-6 lg:py-8">
                 <Logo />
+                <a
+                  href="/account"
+                  className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
+                >
+                  Sign in
+                </a>
               </header>
               <div className="mt-auto max-w-[37rem] pb-10 lg:my-auto lg:pb-28">
                 <h1 className="text-[clamp(2.7rem,6vw,5.4rem)]">Every AI system gets a hearing</h1>

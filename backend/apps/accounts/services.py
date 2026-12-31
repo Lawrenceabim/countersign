@@ -1,0 +1,70 @@
+import logging
+import time
+
+from django.contrib.auth import authenticate, login, update_session_auth_hash
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import HttpRequest
+from django.utils import timezone
+
+from .limits import (
+    client_address,
+    forget,
+    password_change_limits,
+    seconds_to_wait,
+    sign_in_limits,
+)
+from .models import Session, User
+from .sessions import SEEN_AT, SIGNED_IN_AT, end_sessions
+
+logger = logging.getLogger(__name__)
+
+
+class TooManyAttempts(Exception):
+    def __init__(self, seconds: int) -> None:
+        super().__init__(f"Wait {seconds} seconds")
+        self.seconds = seconds
+
+
+class WrongPassword(Exception):
+    """Also raised for an unknown address and a closed account, so nobody can tell them apart."""
+
+
+def sign_in(request: HttpRequest, email: str, password: str) -> User:
+    limits = sign_in_limits(email, client_address(request))
+    if wait := seconds_to_wait(limits):
+        logger.warning("Sign-in refused: too many attempts")
+        raise TooManyAttempts(wait)
+    # Django hashes a password for an unknown address too, so both take the same time.
+    user = authenticate(request, username=email, password=password)
+    if not isinstance(user, User):
+        raise WrongPassword
+    forget(limits)
+    # Django keeps the old key when the same person signs in again. A new one makes a copy of
+    # the old key worthless.
+    request.session.flush()
+    login(request, user)
+    Session.objects.filter(expire_date__lt=timezone.now()).delete()
+    request.session[SIGNED_IN_AT] = request.session[SEEN_AT] = int(time.time())
+    logger.info("Signed in: %s", user.pk)
+    return user
+
+
+def change_password(request: HttpRequest, user: User, current: str, new: str) -> None:
+    """Change it and sign out every other session, because one of them may be the reason."""
+    limits = password_change_limits(str(user.pk))
+    if wait := seconds_to_wait(limits):
+        raise TooManyAttempts(wait)
+    if not user.check_password(current):
+        raise WrongPassword
+    forget(limits)
+    if current == new:
+        raise ValidationError("Choose a password that differs from the current one.")
+    validate_password(new, user)
+    with transaction.atomic():
+        user.set_password(new)
+        user.save(update_fields=["password"])
+        end_sessions(user, keep=request.session.session_key)
+        update_session_auth_hash(request, user)
+    logger.info("Password changed: %s", user.pk)
