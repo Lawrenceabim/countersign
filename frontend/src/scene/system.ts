@@ -6,7 +6,8 @@ const RADIUS = 0.078;
 const APPROVED = new THREE.Color("#f2e6d8");
 const CHANGED = new THREE.Color("#ff8a3d");
 
-export function aiSystem() {
+/** `light` is how strongly it lights what is around it. */
+export function aiSystem(light = 1) {
   const group = new THREE.Group();
   const spin = new THREE.Group();
   group.add(spin);
@@ -96,7 +97,7 @@ export function aiSystem() {
     core.rotation.y = -clock * 0.6;
     spin.rotation.y = clock * 0.22 + change * 2;
     glow.color.copy(color);
-    glow.intensity = (0.25 + 0.35 * change) * present;
+    glow.intensity = (0.25 + 0.35 * change) * present * light;
   }
   return { group, update };
 }

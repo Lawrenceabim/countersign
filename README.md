@@ -75,13 +75,13 @@ npm run check && npm test && npm run build
 | Part | Folder | Notes |
 | --- | --- | --- |
 | Site | `frontend/` | React and TypeScript. nginx serves it and passes `/api/` on to the API. |
-| 3D scene | `frontend/src/scene/` | Three.js. `story.ts` holds the timeline and is tested. `justice.ts` draws it. |
-| Statue | `sculpture/` | Python scripts that make the Lady Justice model. The site doesn't need them. |
+| 3D scenes | `frontend/src/scene/` | Three.js. Three scenes share `stage.ts` and `courtroom.ts`. Each has a timeline that is tested, such as `risk-story.ts`, and a file that draws it, such as `risks.ts`. |
+| Figures | `sculpture/` | Python scripts that make Lady Justice and the android. The site doesn't need them. |
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
 | Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
 | Database | | PostgreSQL 17 |
 
-The site works without the 3D scene. People who ask their device for less motion see still pictures,
+The site works without the 3D scenes. People who ask their device for less motion see still pictures,
 and a browser without WebGL shows the page alone.
 
 The reasons behind the main choices are in [docs/adr](docs/adr).
