@@ -9,4 +9,5 @@ urlpatterns = [
     path("api/v1/session/others", OtherSessionsView.as_view(), name="other-sessions"),
     path("api/v1/account/password", PasswordView.as_view(), name="password"),
     path("api/v1/", include("apps.tenancy.urls")),
+    path("api/v1/", include("apps.audit.urls")),
 ]

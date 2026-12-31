@@ -15,6 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts.models import User, clean_email
+from apps.audit.services import Event, record
 
 from .context import act_for_organisation, show_invitation
 from .models import Invitation, Membership, Organisation
@@ -50,6 +51,23 @@ def _checked(roles: Collection[str]) -> list[str]:
     return [role for role in Role.values if role in roles]
 
 
+def _record_member(
+    event: Event,
+    actor_id: UUID | None,
+    member: Membership,
+    before: list[str] | None,
+    after: list[str] | None,
+) -> None:
+    record(
+        event,
+        organisation_id=member.organisation_id,
+        actor_id=actor_id,
+        record_id=member.pk,
+        person_id=member.user_id,
+        changes={"roles": (before, after)},
+    )
+
+
 def _keep_an_admin(member: Membership) -> None:
     others = Membership.objects.filter(
         organisation_id=member.organisation_id, roles__contains=[Role.ADMIN.value]
@@ -63,7 +81,18 @@ def create_organisation(name: str, admin: User) -> Organisation:
     organisation = Organisation(name=name.strip())
     act_for_organisation(organisation.pk)
     organisation.save(force_insert=True)
-    Membership.objects.create(organisation=organisation, user=admin, roles=[Role.ADMIN.value])
+    member = Membership.objects.create(
+        organisation=organisation, user=admin, roles=[Role.ADMIN.value]
+    )
+    # Only a command on the server calls this, so there is no actor.
+    record(
+        Event.ORGANISATION_CREATED,
+        organisation_id=organisation.pk,
+        actor_id=None,
+        record_id=organisation.pk,
+        changes={"name": (None, organisation.name)},
+    )
+    _record_member(Event.MEMBER_JOINED, None, member, None, member.roles)
     return organisation
 
 
@@ -79,17 +108,22 @@ def change_roles(actor: Membership, member_id: UUID, roles: Collection[str]) -> 
     wanted = _checked(roles)
     if Role.ADMIN not in wanted:
         _keep_an_admin(member)
-    member.roles = wanted
-    member.save(update_fields=["roles"])
+    before = member.roles
+    if wanted != before:
+        member.roles = wanted
+        member.save(update_fields=["roles"])
+        _record_member(Event.MEMBER_ROLES_CHANGED, actor.user_id, member, before, wanted)
     return member
 
 
 @transaction.atomic
-def remove_member(organisation_id: UUID, member_id: UUID) -> None:
+def remove_member(actor: Membership, member_id: UUID) -> None:
     """Their account stays, because it may belong to other organisations too."""
-    _lock(organisation_id)
-    member = Membership.objects.get(organisation_id=organisation_id, pk=member_id)
+    _lock(actor.organisation_id)
+    member = Membership.objects.get(organisation_id=actor.organisation_id, pk=member_id)
     _keep_an_admin(member)
+    event = Event.MEMBER_LEFT if member.user_id == actor.user_id else Event.MEMBER_REMOVED
+    _record_member(event, actor.user_id, member, member.roles, None)
     member.delete()
 
 
@@ -103,6 +137,7 @@ def invite(actor: Membership, email: str, roles: Collection[str]) -> tuple[Invit
         raise Refused("This person is already a member.")
     token = secrets.token_urlsafe(32)
     # A new invitation replaces the old one, whose link then stops working.
+    old = Invitation.objects.filter(organisation_id=actor.organisation_id, email=email).first()
     invitation, _ = Invitation.objects.update_or_create(
         organisation_id=actor.organisation_id,
         email=email,
@@ -113,7 +148,31 @@ def invite(actor: Membership, email: str, roles: Collection[str]) -> tuple[Invit
             "expires_at": timezone.now() + INVITATION_LIFE,
         },
     )
+    record(
+        Event.INVITATION_CREATED,
+        organisation_id=actor.organisation_id,
+        actor_id=actor.user_id,
+        record_id=invitation.pk,
+        changes={
+            "email": (old and old.email, email),
+            "roles": (old and old.roles, wanted),
+        },
+    )
     return invitation, token
+
+
+@transaction.atomic
+def withdraw_invitation(actor: Membership, invitation_id: UUID) -> None:
+    _lock(actor.organisation_id)
+    invitation = Invitation.objects.get(organisation_id=actor.organisation_id, pk=invitation_id)
+    record(
+        Event.INVITATION_WITHDRAWN,
+        organisation_id=actor.organisation_id,
+        actor_id=actor.user_id,
+        record_id=invitation.pk,
+        changes={"email": (invitation.email, None), "roles": (invitation.roles, None)},
+    )
+    invitation.delete()
 
 
 @transaction.atomic
@@ -147,5 +206,6 @@ def accept_invitation(token: str, user: User | None, name: str, password: str) -
     member = Membership.objects.create(
         organisation_id=invitation.organisation_id, user=user, roles=invitation.roles
     )
+    _record_member(Event.MEMBER_JOINED, user.pk, member, None, member.roles)
     invitation.delete()
     return member

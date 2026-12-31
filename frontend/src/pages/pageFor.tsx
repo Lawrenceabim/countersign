@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AccountPage } from "./AccountPage";
+import { AuditLogPage } from "./AuditLogPage";
 import { InvitationPage } from "./InvitationPage";
 import { MembersPage } from "./MembersPage";
 import { StartPage } from "./StartPage";
@@ -11,5 +12,7 @@ export function pageFor(path: string): ReactNode {
   if (first === "invitation" && !id) return <InvitationPage />;
   if (first === "organisations" && id && last === "members" && rest.length === 0)
     return <MembersPage organisationId={id} />;
+  if (first === "organisations" && id && last === "audit-log" && rest.length === 0)
+    return <AuditLogPage organisationId={id} />;
   return <StartPage />;
 }

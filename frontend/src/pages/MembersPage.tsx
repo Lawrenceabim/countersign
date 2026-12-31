@@ -15,6 +15,7 @@ import {
   withdraw,
 } from "../api/organisations";
 import { Field, FormMessage, primaryButton, quietButton } from "../components/form";
+import { OrganisationHead } from "../components/OrganisationHead";
 import { RolePicker } from "../components/RolePicker";
 import { SessionGate } from "../components/SessionGate";
 import { Shell } from "../components/Shell";
@@ -67,17 +68,9 @@ function Members({ id, onEnd }: { id: string; onEnd: () => void }) {
 
   return (
     <Shell title="Members" onEnd={onEnd}>
-      {data === null ? (
+      <OrganisationHead organisation={data === null ? null : data?.organisation} title="Members" />
+      {data !== null && (
         <>
-          <h1 className="text-[clamp(2.2rem,4vw,3.2rem)]">Not found</h1>
-          <p className="mt-4 max-w-[52ch] text-stone">
-            This organisation doesn’t exist, or you don’t belong to it.
-          </p>
-        </>
-      ) : (
-        <>
-          <p className="text-lg text-stone">{data?.organisation.name}</p>
-          <h1 className="mt-1 text-[clamp(2.2rem,4vw,3.2rem)]">Members</h1>
           <div className="mt-6">
             <FormMessage>{message}</FormMessage>
           </div>
