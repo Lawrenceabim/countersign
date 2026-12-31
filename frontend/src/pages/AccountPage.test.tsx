@@ -1,23 +1,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { api } from "../test/api";
 import { AccountPage } from "./AccountPage";
 
 const MARA = { id: "1", email: "mara@example.com", name: "Mara Lindqvist" };
-
-type Answer = [status: number, body?: unknown, headers?: Record<string, string>];
-
-/** Answers by "METHOD path". Anything else fails the test. */
-function api(answers: Record<string, Answer>) {
-  const mock = vi.fn(async (url: string, init?: RequestInit) => {
-    const key = `${init?.method} ${url.replace("/api/v1/", "")}`;
-    const answer = answers[key];
-    if (!answer) throw new Error(`Unexpected call: ${key}`);
-    const [status, body, headers] = answer;
-    return new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
-  });
-  vi.stubGlobal("fetch", mock);
-  return mock;
-}
 
 afterEach(() => {
   cleanup();
@@ -46,7 +32,7 @@ describe("AccountPage", () => {
     await submitSignIn();
 
     await screen.findByRole("heading", { name: MARA.name });
-    const init = fetch.mock.calls.at(-1)?.[1];
+    const init = fetch.mock.calls.find(([, sent]) => sent?.method === "POST")?.[1];
     expect(init?.headers).toMatchObject({ "X-CSRFToken": "token123" });
     expect(JSON.parse(String(init?.body))).toEqual({
       email: MARA.email,
@@ -82,6 +68,21 @@ describe("AccountPage", () => {
 
     await screen.findByText(/can’t be reached/);
     expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("lists the organisations with the person's roles", async () => {
+    const one = {
+      id: "o1",
+      name: "Northwind",
+      roles: ["reviewer", "approver"],
+      allowed_actions: [],
+    };
+    api({ "GET session": [200, { user: MARA }], "GET organisations": [200, [one]] });
+    render(<AccountPage />);
+
+    await screen.findByText("Reviewer, Approver");
+    const link = screen.getByRole("link", { name: "Members of Northwind" });
+    expect(link.getAttribute("href")).toBe("/organisations/o1/members");
   });
 
   it("returns to the sign-in form after signing out", async () => {

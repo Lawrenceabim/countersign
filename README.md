@@ -14,8 +14,8 @@ approvals are affected.
 
 ![The start page: Lady Justice holds a sword and scales in a dark hall](docs/brand/start-page.jpg)
 
-**Status: in development.** The start page and accounts with sign-in run today. Organisations,
-the register and approvals do not exist yet. Countersign does not give legal advice, does not certify
+**Status: in development.** The start page, accounts and organisations with members and roles
+run today. The register and approvals do not exist yet. Countersign does not give legal advice, does not certify
 compliance and does not monitor AI models in production.
 
 ## Run it
@@ -30,12 +30,16 @@ docker compose up --build
 
 Open <http://localhost:3000>. The bottom of the page says whether the API and database are running.
 
-There is no public sign-up. Create an account from a second terminal, then sign in at
-<http://localhost:3000/account>. The command asks for a password of at least 12 characters.
+There is no public sign-up. From a second terminal, create an account and an organisation that it runs.
+The first command asks for a password of at least 12 characters.
 
 ```sh
 docker compose exec api python manage.py create_account you@example.com "Your Name"
+docker compose exec api python manage.py create_organisation "Your Organisation" you@example.com
 ```
+
+Sign in at <http://localhost:3000/account>. Everyone else joins with an invitation link that you create on
+the members page. Countersign doesn't send emails yet, so you pass the link on yourself.
 
 Stop with `Ctrl+C`. `docker compose down --volumes` also deletes the local data.
 
@@ -79,6 +83,7 @@ npm run check && npm test && npm run build
 | Figures | `sculpture/` | Python scripts that make Lady Justice and the android. The site doesn't need them. |
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
 | Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
+| Organisations | `backend/apps/tenancy/` | Members and invitations. Every rule about who may do what is in `permissions.py`. See [ADR 0009](docs/adr/0009-organisations-and-roles.md). |
 | Database | | PostgreSQL 17 |
 
 The site works without the 3D scenes. People who ask their device for less motion see still pictures,

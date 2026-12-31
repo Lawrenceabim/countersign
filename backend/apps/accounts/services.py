@@ -31,6 +31,17 @@ class WrongPassword(Exception):
     """Also raised for an unknown address and a closed account, so nobody can tell them apart."""
 
 
+def start_session(request: HttpRequest, user: User) -> None:
+    """Sign in someone whose identity has just been proved."""
+    # Django keeps the old key when the same person signs in again. A new one makes a copy of
+    # the old key worthless.
+    request.session.flush()
+    login(request, user)
+    Session.objects.filter(expire_date__lt=timezone.now()).delete()
+    request.session[SIGNED_IN_AT] = request.session[SEEN_AT] = int(time.time())
+    logger.info("Signed in: %s", user.pk)
+
+
 def sign_in(request: HttpRequest, email: str, password: str) -> User:
     limits = sign_in_limits(email, client_address(request))
     if wait := seconds_to_wait(limits):
@@ -41,13 +52,7 @@ def sign_in(request: HttpRequest, email: str, password: str) -> User:
     if not isinstance(user, User):
         raise WrongPassword
     forget(limits)
-    # Django keeps the old key when the same person signs in again. A new one makes a copy of
-    # the old key worthless.
-    request.session.flush()
-    login(request, user)
-    Session.objects.filter(expire_date__lt=timezone.now()).delete()
-    request.session[SIGNED_IN_AT] = request.session[SEEN_AT] = int(time.time())
-    logger.info("Signed in: %s", user.pk)
+    start_session(request, user)
     return user
 
 

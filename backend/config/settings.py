@@ -13,9 +13,11 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1")
 INSTALLED_APPS = [
     "django.contrib.auth",
     "django.contrib.contenttypes",
+    "django.contrib.postgres",
     "rest_framework",
     "apps.core",
     "apps.accounts",
+    "apps.tenancy",
 ]
 
 MIDDLEWARE = [

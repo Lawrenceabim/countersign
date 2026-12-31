@@ -1,0 +1,143 @@
+"""Everything that changes who belongs to an organisation.
+
+Each change first locks the organisation. Two administrators who remove each other at the same
+moment are handled one after the other, so an organisation can't end up without one.
+"""
+
+import hashlib
+import secrets
+from collections.abc import Collection
+from datetime import timedelta
+from uuid import UUID
+
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+from django.utils import timezone
+
+from apps.accounts.models import User, clean_email
+
+from .models import Invitation, Membership, Organisation
+from .permissions import Role, roles_problem
+
+INVITATION_LIFE = timedelta(days=7)
+
+
+class Refused(Exception):
+    """A rule forbids this. The message is written for the person who tried."""
+
+
+class InvitationGone(Exception):
+    """The link is unknown, used, withdrawn or expired. We don't say which."""
+
+
+class SignInFirst(Exception):
+    """The invited address already has an account, so its owner has to sign in to join."""
+
+
+def _hash(token: str) -> str:
+    # A fast hash is right here: the token is 256 random bits, so there is nothing to guess.
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _lock(organisation_id: UUID) -> Organisation:
+    return Organisation.objects.select_for_update().get(pk=organisation_id)
+
+
+def _checked(roles: Collection[str]) -> list[str]:
+    if problem := roles_problem(roles):
+        raise Refused(problem)
+    return [role for role in Role.values if role in roles]
+
+
+def _keep_an_admin(member: Membership) -> None:
+    others = Membership.objects.filter(
+        organisation_id=member.organisation_id, roles__contains=[Role.ADMIN.value]
+    ).exclude(pk=member.pk)
+    if Role.ADMIN in member.roles and not others.exists():
+        raise Refused("This is the only administrator. Make someone else one first.")
+
+
+@transaction.atomic
+def create_organisation(name: str, admin: User) -> Organisation:
+    organisation = Organisation.objects.create(name=name.strip())
+    Membership.objects.create(organisation=organisation, user=admin, roles=[Role.ADMIN.value])
+    return organisation
+
+
+@transaction.atomic
+def change_roles(actor: Membership, member_id: UUID, roles: Collection[str]) -> Membership:
+    _lock(actor.organisation_id)
+    member = Membership.objects.select_related("user").get(
+        organisation_id=actor.organisation_id, pk=member_id
+    )
+    if member.pk == actor.pk:
+        # Otherwise an administrator could make themselves an approver without anyone noticing.
+        raise Refused("You can't change your own roles. Ask another administrator.")
+    wanted = _checked(roles)
+    if Role.ADMIN not in wanted:
+        _keep_an_admin(member)
+    member.roles = wanted
+    member.save(update_fields=["roles"])
+    return member
+
+
+@transaction.atomic
+def remove_member(organisation_id: UUID, member_id: UUID) -> None:
+    """Their account stays, because it may belong to other organisations too."""
+    _lock(organisation_id)
+    member = Membership.objects.get(organisation_id=organisation_id, pk=member_id)
+    _keep_an_admin(member)
+    member.delete()
+
+
+@transaction.atomic
+def invite(actor: Membership, email: str, roles: Collection[str]) -> tuple[Invitation, str]:
+    """Returns the invitation and its token, which can't be read again later."""
+    _lock(actor.organisation_id)
+    email = clean_email(email)
+    wanted = _checked(roles)
+    if Membership.objects.filter(organisation_id=actor.organisation_id, user__email=email).exists():
+        raise Refused("This person is already a member.")
+    token = secrets.token_urlsafe(32)
+    # A new invitation replaces the old one, whose link then stops working.
+    invitation, _ = Invitation.objects.update_or_create(
+        organisation_id=actor.organisation_id,
+        email=email,
+        defaults={
+            "roles": wanted,
+            "token_hash": _hash(token),
+            "invited_by_id": actor.user_id,
+            "expires_at": timezone.now() + INVITATION_LIFE,
+        },
+    )
+    return invitation, token
+
+
+def find_invitation(token: str) -> Invitation:
+    invitation = (
+        Invitation.objects.select_related("organisation")
+        .filter(token_hash=_hash(token), expires_at__gt=timezone.now())
+        .first()
+    )
+    if invitation is None:
+        raise InvitationGone
+    return invitation
+
+
+@transaction.atomic
+def accept_invitation(token: str, user: User | None, name: str, password: str) -> Membership:
+    """`user` is who is signed in. Without one, this creates the account of the invited person."""
+    _lock(find_invitation(token).organisation_id)
+    invitation = find_invitation(token)  # again, because it may have been used while we waited
+    if user is None:
+        if User.objects.filter(email=invitation.email).exists():
+            raise SignInFirst
+        validate_password(password, User(email=invitation.email, name=name))
+        user = User.objects.create_user(invitation.email, name, password)
+    elif user.email != invitation.email:
+        raise Refused(f"This invitation is for {invitation.email}. Sign out first to use it.")
+    member = Membership.objects.create(
+        organisation_id=invitation.organisation_id, user=user, roles=invitation.roles
+    )
+    invitation.delete()
+    return member

@@ -1,120 +1,18 @@
-import { type SubmitEvent, useCallback, useEffect, useState } from "react";
-import {
-  ApiError,
-  changePassword,
-  currentUser,
-  endOtherSessions,
-  signIn,
-  signOut,
-  type User,
-} from "../api/account";
+import { type SubmitEvent, useEffect, useState } from "react";
+import { changePassword, endOtherSessions, type User } from "../api/account";
+import { type ApiError, asApiError } from "../api/client";
+import { myOrganisations, type Organisation, roleNames } from "../api/organisations";
 import { Field, FormMessage, primaryButton, quietButton } from "../components/form";
-import { Logo } from "../components/Logo";
+import { SessionGate } from "../components/SessionGate";
+import { Shell } from "../components/Shell";
 
-const FAILED = new ApiError(0, "Something went wrong. Try again.");
-const asApiError = (error: unknown) => (error instanceof ApiError ? error : FAILED);
-
-/** Shows the sign-in form or the account, depending on the session. */
 export function AccountPage() {
-  const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [error, setError] = useState<string>();
-
-  const load = useCallback(() => {
-    setError(undefined);
-    currentUser().then(setUser, (reason) => setError(asApiError(reason).message));
-  }, []);
-  useEffect(load, [load]);
-
-  useEffect(() => {
-    document.title = user ? "Your account · Countersign" : "Sign in · Countersign";
-  }, [user]);
-
-  if (user) return <Account user={user} onEnd={() => setUser(null)} />;
-  return (
-    <div className="grid min-h-svh lg:grid-cols-[minmax(30rem,1fr)_1.2fr]">
-      <div className="flex flex-col bg-umber px-[clamp(1.25rem,5vw,4rem)]">
-        <header className="py-6 lg:py-8">
-          <a href="/" aria-label="Countersign, start page">
-            <Logo />
-          </a>
-        </header>
-        <main className="my-auto w-full max-w-md pt-6 pb-20">
-          {error ? (
-            <>
-              <FormMessage>{error}</FormMessage>
-              <button type="button" className={`mt-6 ${quietButton}`} onClick={load}>
-                Try again
-              </button>
-            </>
-          ) : (
-            user === null && <SignInForm onSignIn={setUser} />
-          )}
-        </main>
-      </div>
-      <div
-        className="hidden bg-[url(/justice.jpg)] bg-cover bg-night bg-center lg:block"
-        aria-hidden="true"
-      />
-    </div>
-  );
-}
-
-function SignInForm({ onSignIn }: { onSignIn: (user: User) => void }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError>();
-
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError(undefined);
-    try {
-      onSignIn(await signIn(email, password));
-    } catch (reason) {
-      setError(asApiError(reason));
-      setPassword("");
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <h1 className="text-[clamp(2.4rem,4vw,3.4rem)]">Sign in</h1>
-      <p className="mt-4 text-stone">
-        Accounts are created by the people who run Countersign for your organisation.
-      </p>
-      <form onSubmit={submit} className="mt-9 grid gap-6">
-        <FormMessage>{error?.message}</FormMessage>
-        <Field
-          label="Email address"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          error={error?.fields.email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <Field
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          required
-          maxLength={128}
-          value={password}
-          error={error?.fields.password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        <button type="submit" disabled={busy} className={primaryButton}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
-    </>
-  );
+  return <SessionGate>{(user, onEnd) => <Account user={user} onEnd={onEnd} />}</SessionGate>;
 }
 
 function Account({ user, onEnd }: { user: User; onEnd: () => void }) {
   const [message, setMessage] = useState<string>();
+  const [organisations, setOrganisations] = useState<Organisation[]>();
 
   /** A session can end while the page is open. Then the sign-in form is the right answer. */
   const fail = (reason: unknown) => {
@@ -123,57 +21,79 @@ function Account({ user, onEnd }: { user: User; onEnd: () => void }) {
     return error;
   };
 
+  useEffect(() => {
+    myOrganisations().then(setOrganisations, (reason) => {
+      const error = asApiError(reason);
+      if (error.status === 401) onEnd();
+      else setMessage(error.message);
+    });
+  }, [onEnd]);
+
   return (
-    <div className="min-h-svh bg-umber">
-      <header className="border-walnut border-b bg-night">
-        <div className="gutter flex items-center justify-between gap-4 py-5">
-          <a href="/" aria-label="Countersign, start page">
-            <Logo />
-          </a>
+    <Shell title="Your account" onEnd={onEnd}>
+      <h1 className="text-[clamp(2.2rem,4vw,3.2rem)]">{user.name}</h1>
+      <p className="mt-3 text-lg text-stone">{user.email}</p>
+      <div className="mt-6">
+        <FormMessage>{message}</FormMessage>
+      </div>
+
+      <section className="mt-10">
+        <h2 className="text-3xl">Your organisations</h2>
+        {organisations?.length === 0 && (
+          <p className="mt-4 max-w-[52ch] text-stone">
+            You don’t belong to one yet. Ask an administrator of your organisation for an
+            invitation.
+          </p>
+        )}
+        <ul className="mt-5 max-w-3xl border-walnut border-t">
+          {organisations?.map((organisation) => (
+            <li
+              key={organisation.id}
+              className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-walnut border-b py-4"
+            >
+              <div>
+                <p className="font-semibold text-lg">{organisation.name}</p>
+                <p className="text-stone">{roleNames(organisation.roles)}</p>
+              </div>
+              <a
+                href={`/organisations/${organisation.id}/members`}
+                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+              >
+                Members <span className="sr-only">of {organisation.name}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="mt-14 grid gap-14 lg:grid-cols-2 lg:gap-20">
+        <PasswordForm fail={fail} />
+        <section>
+          <h2 className="text-3xl">Other devices</h2>
+          <p className="mt-4 max-w-[46ch] text-stone">
+            Signed in on a computer you no longer have? This ends every session except this one. A
+            session also ends by itself after an hour without use, and 12 hours after sign-in.
+          </p>
           <button
             type="button"
-            className={quietButton}
-            onClick={() => signOut().then(onEnd, (reason) => setMessage(fail(reason).message))}
+            className={`mt-6 ${quietButton}`}
+            onClick={() =>
+              endOtherSessions().then(
+                (ended) =>
+                  setMessage(
+                    ended === 0
+                      ? "You weren’t signed in anywhere else."
+                      : `Signed out of ${ended} other session${ended === 1 ? "" : "s"}.`,
+                  ),
+                (reason) => setMessage(fail(reason).message),
+              )
+            }
           >
-            Sign out
+            Sign out everywhere else
           </button>
-        </div>
-      </header>
-      <main className="gutter py-12 lg:py-16">
-        <h1 className="text-[clamp(2.2rem,4vw,3.2rem)]">{user.name}</h1>
-        <p className="mt-3 text-lg text-stone">{user.email}</p>
-        <div className="mt-6">
-          <FormMessage>{message}</FormMessage>
-        </div>
-        <div className="mt-10 grid gap-14 lg:grid-cols-2 lg:gap-20">
-          <PasswordForm fail={fail} />
-          <section>
-            <h2 className="text-3xl">Other devices</h2>
-            <p className="mt-4 max-w-[46ch] text-stone">
-              Signed in on a computer you no longer have? This ends every session except this one. A
-              session also ends by itself after an hour without use, and 12 hours after sign-in.
-            </p>
-            <button
-              type="button"
-              className={`mt-6 ${quietButton}`}
-              onClick={() =>
-                endOtherSessions().then(
-                  (ended) =>
-                    setMessage(
-                      ended === 0
-                        ? "You weren’t signed in anywhere else."
-                        : `Signed out of ${ended} other session${ended === 1 ? "" : "s"}.`,
-                    ),
-                  (reason) => setMessage(fail(reason).message),
-                )
-              }
-            >
-              Sign out everywhere else
-            </button>
-          </section>
-        </div>
-      </main>
-    </div>
+        </section>
+      </div>
+    </Shell>
   );
 }
 

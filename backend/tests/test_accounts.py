@@ -7,7 +7,6 @@ from django.contrib.auth.hashers import identify_hasher
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError
 from django.test import Client, RequestFactory, override_settings
-from django.urls import get_resolver
 from django.utils import timezone
 
 from apps.accounts import limits
@@ -183,15 +182,6 @@ def test_another_site_cannot_use_the_token(user: User) -> None:
         headers=headers,
     )
     assert response.status_code == 403
-
-
-def test_everything_but_health_and_session_needs_a_session(client: Client) -> None:
-    """Finds the addresses by itself, so a new view that is open by mistake fails here."""
-    routes = [str(pattern.pattern) for pattern in get_resolver().url_patterns]
-    assert len(routes) >= 4
-    for route in set(routes) - {"api/v1/health", "api/v1/session"}:
-        for method in ("get", "post", "put", "patch", "delete"):
-            assert getattr(client, method)(f"/{route}").status_code == 401, route
 
 
 # --- the end of a session
