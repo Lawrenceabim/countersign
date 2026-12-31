@@ -9,6 +9,8 @@ from django.contrib.auth import SESSION_KEY, logout
 from django.contrib.sessions.backends.db import SessionStore as DatabaseStore
 from django.http import HttpRequest, HttpResponse
 
+from apps.core.request_context import note
+
 from .models import Session, User
 
 SIGNED_IN_AT = "signed_in_at"
@@ -45,6 +47,8 @@ class SessionLimits:
                 logout(request)
             elif now - request.session.get(SEEN_AT, 0) >= SEEN_EVERY_SECONDS:
                 request.session[SEEN_AT] = now
+        if request.user.is_authenticated:
+            note(user_id=request.user.pk)
         return self.get_response(request)
 
 

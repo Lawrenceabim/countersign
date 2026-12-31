@@ -10,7 +10,7 @@ from uuid import UUID
 from django.db import connection, transaction
 
 from apps.accounts.models import User
-from apps.core.request_id import current_request_id
+from apps.core.request_context import current_request_id
 from apps.tenancy.context import act_for_organisation, act_for_user, close_organisation
 from apps.tenancy.models import Membership
 

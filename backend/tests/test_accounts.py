@@ -12,11 +12,14 @@ from django.utils import timezone
 from apps.accounts import limits
 from apps.accounts.models import Session, SignInAttempt, User
 
+from .conftest import without_number
+
 pytestmark = pytest.mark.django_db
 
 SESSION = "/api/v1/session"
 OTHERS = "/api/v1/session/others"
 PASSWORD_URL = "/api/v1/account/password"
+
 PASSWORD = "correct horse battery"
 NEW = "a different long phrase"
 
@@ -110,7 +113,9 @@ def test_wrong_password_unknown_address_and_closed_account_look_the_same(
     ]
 
     assert {answer.status_code for answer in answers} == {400}
-    assert len({answer.content for answer in answers}) == 1
+    first, *others = [without_number(answer) for answer in answers]
+    assert others == [first, first]
+    assert first["code"] == "wrong_password"
     assert who(client) is None
 
 
@@ -132,7 +137,7 @@ def test_an_unknown_address_costs_as_much_work_as_a_known_one(
 
 
 def test_a_very_long_password_is_refused_before_hashing(client: Client, user: User) -> None:
-    assert "password" in sign_in(client, password="x" * 129).json()
+    assert "password" in sign_in(client, password="x" * 129).json()["fields"]
     assert not SignInAttempt.objects.exists()
 
 
@@ -266,7 +271,7 @@ def test_a_password_change_can_be_refused(
     sign_in(client)
     response = change(client, current, new)
     assert response.status_code == 400
-    assert field in response.json()
+    assert field in response.json()["fields"]
     user.refresh_from_db()
     assert user.check_password(PASSWORD)
 

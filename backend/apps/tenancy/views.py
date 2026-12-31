@@ -17,6 +17,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.accounts.services import start_session
+from apps.core.errors import Problem
+from apps.core.request_context import note
 
 from .context import act_for_organisation, act_for_user
 from .models import Invitation, Membership
@@ -93,6 +95,7 @@ class OrganisationScopedView(PersonalView):
         if membership is None:
             raise NotFound
         act_for_organisation(membership.organisation_id)
+        note(organisation_id=membership.organisation_id)
         self.membership = membership
         action = self.actions.get(request.method or "")
         if hasattr(self, (request.method or "").lower()) and (
@@ -102,7 +105,7 @@ class OrganisationScopedView(PersonalView):
 
     def handle_exception(self, exc: Exception) -> Response:
         if isinstance(exc, Refused):
-            exc = ValidationError({"detail": str(exc)})
+            exc = Problem(exc.code, str(exc))
         elif isinstance(exc, Membership.DoesNotExist | Invitation.DoesNotExist):
             exc = NotFound()
         return super().handle_exception(exc)
@@ -211,11 +214,11 @@ class InvitationAcceptView(APIView):
         except InvitationGone:
             raise NotFound(_GONE) from None
         except SignInFirst:
-            raise ValidationError(
-                {"detail": "This address already has an account. Sign in to join."}
+            raise Problem(
+                "sign_in_first", "This address already has an account. Sign in to join."
             ) from None
         except Refused as error:
-            raise ValidationError({"detail": str(error)}) from None
+            raise Problem(error.code, str(error)) from None
         except InvalidPassword as error:
             raise ValidationError({"password": error.messages}) from None
         if user is None:
