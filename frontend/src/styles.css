@@ -1,0 +1,44 @@
+@import "@fontsource-variable/archivo/wght.css";
+@import "@fontsource/marcellus/latin-400.css";
+@import "@fontsource/marcellus/latin-ext-400.css";
+@import "tailwindcss";
+
+/* A courtroom at night: black, browns and stone. Copper means "this is open", nothing else. */
+@theme {
+  --font-sans: "Archivo Variable", Arial, sans-serif;
+  --font-display: "Marcellus", Georgia, serif;
+  --color-night: #0d0a08;
+  --color-umber: #1a1310;
+  --color-walnut: #35271f;
+  --color-stone: #b5a99c;
+  --color-bone: #efe8de;
+  --color-ink: #17110d;
+  --color-copper: #d98a55;
+}
+
+@layer base {
+  html {
+    background: var(--color-night);
+  }
+  body {
+    @apply bg-night font-sans text-bone antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display;
+    line-height: 1.06;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-copper);
+    outline-offset: 4px;
+  }
+}
+
+@utility gutter {
+  width: 100%;
+  max-width: 84rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 5vw, 4rem);
+}
