@@ -6,6 +6,7 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import type { Shot } from "./camera";
 import { courtroom, materials } from "./courtroom";
+import { Quality } from "./quality";
 
 export type Scene = {
   /**
@@ -53,8 +54,8 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
     antialias: small,
     powerPreference: "high-performance",
   });
-  let ratio = Math.min(window.devicePixelRatio, small ? 1.75 : 2);
-  renderer.setPixelRatio(ratio);
+  let quality = new Quality(window.devicePixelRatio, small);
+  let screen = window.devicePixelRatio;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -65,11 +66,13 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
   const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 40);
   // Small screens skip the glow: it costs more than it gives there.
   let composer: EffectComposer | undefined;
+  let glow: UnrealBloomPass | undefined;
   if (!small) {
     const target = new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType });
     composer = new EffectComposer(renderer, target);
     composer.addPass(new RenderPass(room.scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.5, 0.9));
+    glow = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.2, 0.5, 0.9);
+    composer.addPass(glow);
     composer.addPass(new OutputPass());
   }
 
@@ -135,6 +138,13 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
     function resize() {
       const { clientWidth: width, clientHeight: height } = canvas;
       if (!width || !height) return;
+      if (screen !== window.devicePixelRatio) {
+        // Another zoom, or the window has moved to another screen.
+        screen = window.devicePixelRatio;
+        quality = new Quality(screen, small);
+      }
+      const { ratio } = quality.level;
+      if (glow) glow.enabled = quality.level.glow;
       renderer.setPixelRatio(ratio);
       renderer.setSize(width, height, false);
       composer?.setPixelRatio(ratio);
@@ -153,21 +163,16 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
     // It draws only while it can be seen, and only on a change for people who prefer no motion.
     let onScreen = true;
     let last = 0;
-    let slow = 0;
     const loop = (now: number) => {
       const seconds = last ? (now - last) / 1000 : 0;
       last = now;
       draw(Math.min(seconds, 0.1));
-      // A slow graphics chip gets fewer pixels, so that the movement stays smooth.
-      slow = seconds > 1 / 38 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow > 40 && ratio > 0.8) {
-        ratio = Math.max(0.75, ratio * 0.75);
-        slow = 0;
-        resize();
-      }
+      // A slow graphics chip gets less to draw, so that the movement stays smooth.
+      if (quality.measure(seconds)) resize();
     };
     function schedule() {
       last = 0;
+      quality.restart();
       renderer.setAnimationLoop(onScreen && !document.hidden && !still.matches ? loop : null);
       if (still.matches) draw(0);
     }

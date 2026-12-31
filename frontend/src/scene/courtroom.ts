@@ -43,8 +43,10 @@ function shaft() {
     vertexShader: `varying vec2 vUv; varying float vFace;
       void main() { vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0);
         vFace = abs(dot(normalize(normalMatrix * normal), normalize(-p.xyz))); gl_Position = projectionMatrix * p; }`,
+    // At its outline, a graphics chip may work out vFace as slightly less than 0. The power of that
+    // is undefined, and some chips draw a line of black dots.
     fragmentShader: `varying vec2 vUv; varying float vFace; uniform float uPower;
-      void main() { float a = pow(vFace, 2.2) * smoothstep(0.0, 0.55, vUv.y) * uPower;
+      void main() { float a = pow(max(vFace, 0.0), 2.2) * smoothstep(0.0, 0.55, vUv.y) * uPower;
         gl_FragColor = vec4(vec3(0.95, 0.78, 0.6) * a * 0.075, 1.0); }`,
   });
   const cone = new THREE.Mesh(geometry, material);
