@@ -16,9 +16,24 @@ services:
       interval: 3s
       retries: 20
 
+  # Runs once and stops: applies the migrations as the owner of the tables, then sets up the
+  # restricted account that the API uses. Only this service knows the owner's password.
+  prepare:
+    build: ./backend
+    command: python manage.py prepare_database
+    environment:
+      DJANGO_DEBUG: "true"
+      POSTGRES_HOST: db
+      POSTGRES_DB: ${POSTGRES_DB:-countersign}
+      POSTGRES_USER: ${POSTGRES_USER:-countersign}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-countersign}
+      APP_DB_USER: ${APP_DB_USER:-countersign_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-countersign_app}
+    depends_on:
+      db: { condition: service_healthy }
+
   api:
     build: ./backend
-    command: sh -c "python manage.py migrate --noinput && exec uvicorn config.asgi:application --host 0.0.0.0 --port 8000"
     environment:
       DJANGO_DEBUG: "true"
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
@@ -26,10 +41,10 @@ services:
       DJANGO_TRUSTED_PROXIES: "1"
       POSTGRES_HOST: db
       POSTGRES_DB: ${POSTGRES_DB:-countersign}
-      POSTGRES_USER: ${POSTGRES_USER:-countersign}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-countersign}
+      POSTGRES_USER: ${APP_DB_USER:-countersign_app}
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-countersign_app}
     depends_on:
-      db: { condition: service_healthy }
+      prepare: { condition: service_completed_successfully }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/api/v1/health', timeout=5)"]
       interval: 5s

@@ -1,0 +1,48 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
+
+import pytest
+from django.db import connection
+from django.test import Client
+
+from apps.core.database import prepare_server_account
+from apps.tenancy.context import ALL
+
+ACCOUNT = "countersign_test_app"
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup: None, django_db_blocker: Any) -> None:
+    with django_db_blocker.unblock():
+        prepare_server_account(ACCOUNT, "only-for-tests")
+
+
+@contextmanager
+def as_server() -> Iterator[None]:
+    """Use the restricted account. As the owner, a test would pass with broken policies."""
+    with connection.cursor() as cursor:
+        # A test is one long transaction, so settings of an earlier request would still be there.
+        for name in ALL:
+            cursor.execute("SELECT set_config(%s, '', false)", [name])
+        cursor.execute(f"SET ROLE {ACCOUNT}")
+    try:
+        yield
+    finally:
+        with connection.cursor() as cursor:
+            cursor.execute("RESET ROLE")
+
+
+@pytest.fixture(autouse=True)
+def requests_use_the_server_account(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not request.node.get_closest_marker("django_db"):
+        return
+    real = Client.request
+
+    def restricted(self: Client, **environ: Any) -> Any:
+        with as_server():
+            return real(self, **environ)
+
+    monkeypatch.setattr(Client, "request", restricted)

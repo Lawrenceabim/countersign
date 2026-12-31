@@ -3,6 +3,9 @@ from uuid import UUID
 
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError as InvalidPassword
+from django.db import transaction
+from django.http import HttpRequest
+from django.http.response import HttpResponseBase
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import status
@@ -15,6 +18,7 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.accounts.services import start_session
 
+from .context import act_for_organisation, act_for_user
 from .models import Invitation, Membership
 from .permissions import Action, may
 from .serializers import (
@@ -38,7 +42,23 @@ from .services import (
 )
 
 
-class OrganisationsView(APIView):
+class PersonalView(APIView):
+    """Runs in one transaction and tells the database who is asking."""
+
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
+        with transaction.atomic():
+            response = super().dispatch(request, *args, **kwargs)
+            if getattr(response, "exception", False):
+                # REST framework has turned an error into an answer. The work is undone anyway.
+                transaction.set_rollback(True)
+        return response
+
+    def initial(self, request: Request, *args: Any, **kwargs: Any) -> None:
+        super().initial(request, *args, **kwargs)
+        act_for_user(cast(User, request.user).pk)
+
+
+class OrganisationsView(PersonalView):
     def get(self, request: Request) -> Response:
         """The organisations that this person belongs to."""
         memberships = (
@@ -49,10 +69,11 @@ class OrganisationsView(APIView):
         return Response(OrganisationSerializer(memberships, many=True).data)
 
 
-class OrganisationScopedView(APIView):
+class OrganisationScopedView(PersonalView):
     """Base for everything inside one organisation. Its address has `organisation_id`.
 
     Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+    From there on, the database shows only the rows of this organisation.
     A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
     """
 
@@ -70,6 +91,7 @@ class OrganisationScopedView(APIView):
         )
         if membership is None:
             raise NotFound
+        act_for_organisation(membership.organisation_id)
         self.membership = membership
         action = self.actions.get(request.method or "")
         if hasattr(self, (request.method or "").lower()) and (
