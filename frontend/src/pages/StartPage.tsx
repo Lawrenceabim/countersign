@@ -1,82 +1,134 @@
-import { useRef } from "react";
+import type { ReactNode } from "react";
 import { DecisionRecord } from "../components/DecisionRecord";
 import { Logo } from "../components/Logo";
 import { RiskPyramid } from "../components/RiskPyramid";
 import { ServiceStatus } from "../components/ServiceStatus";
-import { JusticeScene } from "../scene/JusticeScene";
+import { PARTS } from "../scene/android-story";
+import { RISKS } from "../scene/risk-story";
+import { ScrollScene } from "../scene/ScrollScene";
 
-/** One chapter for each moment in `scene/story.ts`, after the opening. */
-const CHAPTERS = [
-  [
-    "An AI system asks to be used",
-    "Register what it does, who built it, which data it touches and who it affects.",
-  ],
-  [
-    "Evidence goes on the other side",
-    "Each safeguard points to the exact version of the document that supports it.",
-  ],
-  [
-    "Someone else signs",
-    "The person who asks can’t be the person who approves. The reasons stay on record.",
-  ],
-  [
-    "Then the vendor changes the model",
-    "Countersign knows what each approval rested on. When part of that changes, the approval is open again.",
-  ],
-] as const;
+/** One screen of words over a scene. */
+function Chapter({
+  title,
+  words = "left",
+  children,
+}: {
+  title: string;
+  words?: "left" | "right";
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`gutter flex min-h-svh items-end lg:items-center ${words === "right" ? "lg:justify-end" : ""}`}
+    >
+      <div className="max-w-[30rem] pb-14 lg:pb-0">
+        <h2 className="text-[clamp(2.1rem,4.4vw,3.8rem)]">{title}</h2>
+        <p className="mt-4 max-w-[38ch] text-lg text-stone leading-snug lg:mt-6 lg:text-xl">
+          {children}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const loadJustice = () => import("../scene/justice").then((scene) => scene.mountJustice);
+const loadAndroid = () => import("../scene/android").then((scene) => scene.mountAndroid);
+const loadRisks = () => import("../scene/risks").then((scene) => scene.mountRisks);
 
 export function StartPage() {
-  const chapters = useRef<HTMLElement>(null);
   return (
     <>
       <main>
-        <section ref={chapters} className="relative" aria-label="How a decision is made">
-          <div className="sticky top-0 h-svh overflow-hidden">
-            <JusticeScene chapters={chapters} />
-            {/* Keeps the words readable over the scene. */}
-            <div className="absolute inset-0 bg-linear-to-t from-35% from-night/95 to-60% to-transparent lg:bg-linear-to-r lg:from-15% lg:from-night/80 lg:to-55%" />
-          </div>
-
-          <div className="-mt-[100svh] relative">
-            <div className="gutter flex min-h-svh flex-col">
-              <header className="flex items-center justify-between py-6 lg:py-8">
-                <Logo />
+        <ScrollScene
+          title="How a decision is made"
+          picture="A statue of Lady Justice, blindfolded, with a sword and scales. The scales weigh an AI system against a stack of evidence."
+          load={loadJustice}
+        >
+          <div className="gutter flex min-h-svh flex-col">
+            <header className="flex items-center justify-between py-6 lg:py-8">
+              <Logo />
+              <a
+                href="/account"
+                className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
+              >
+                Sign in
+              </a>
+            </header>
+            <div className="mt-auto max-w-[37rem] pb-10 lg:my-auto lg:pb-28">
+              <h1 className="text-[clamp(2.7rem,6vw,5.4rem)]">Every AI system gets a hearing</h1>
+              <p className="mt-5 max-w-[36ch] text-lg text-stone leading-snug lg:mt-7 lg:text-xl">
+                Decide which AI your organisation may use, on what conditions, and prove later why.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 lg:mt-9">
                 <a
-                  href="/account"
-                  className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
+                  href="#record"
+                  className="inline-flex min-h-12 items-center bg-bone px-6 font-semibold text-ink transition-colors hover:bg-white"
                 >
-                  Sign in
+                  See a decision record
                 </a>
-              </header>
-              <div className="mt-auto max-w-[37rem] pb-10 lg:my-auto lg:pb-28">
-                <h1 className="text-[clamp(2.7rem,6vw,5.4rem)]">Every AI system gets a hearing</h1>
-                <p className="mt-5 max-w-[36ch] text-lg text-stone leading-snug lg:mt-7 lg:text-xl">
-                  Decide which AI your organisation may use, on what conditions, and prove later
-                  why.
-                </p>
-                <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 lg:mt-9">
-                  <a
-                    href="#record"
-                    className="inline-flex min-h-12 items-center bg-bone px-6 font-semibold text-ink transition-colors hover:bg-white"
-                  >
-                    See a decision record
-                  </a>
-                  <p className="text-stone">or scroll to follow one case</p>
-                </div>
+                <p className="text-stone">or scroll to follow one case</p>
               </div>
             </div>
-            {CHAPTERS.map(([title, text]) => (
-              <div key={title} className="gutter flex min-h-svh items-end lg:items-center">
-                <div className="max-w-[30rem] pb-14 lg:pb-0">
-                  <h2 className="text-[clamp(2.1rem,4.4vw,3.8rem)]">{title}</h2>
-                  <p className="mt-4 max-w-[38ch] text-lg text-stone leading-snug lg:mt-6 lg:text-xl">
-                    {text}
-                  </p>
-                </div>
-              </div>
-            ))}
           </div>
-        </section>
+          <Chapter title="An AI system asks to be used">
+            Register what it does, who built it, which data it touches and who it affects.
+          </Chapter>
+          <Chapter title="Evidence goes on the other side">
+            Each safeguard points to the exact version of the document that supports it.
+          </Chapter>
+          <Chapter title="Someone else signs">
+            The person who asks can’t be the person who approves. The reasons stay on record.
+          </Chapter>
+          <Chapter title="Then the vendor changes the model">
+            Countersign knows what each approval rested on. When part of that changes, the approval
+            is open again.
+          </Chapter>
+        </ScrollScene>
+
+        <ScrollScene
+          title="What an AI system is made of"
+          picture="A dark android head on a pedestal. It opens, and a network of light appears inside, with a ring of records around it."
+          load={loadAndroid}
+          labels={PARTS}
+          words="right"
+        >
+          <Chapter title="You see the face, not the reasons" words="right">
+            It reads applications, answers customers and sorts claims. From the outside, you only
+            see what it says.
+          </Chapter>
+          <Chapter title="So Countersign opens it up" words="right">
+            What it is used for, who built it, which model runs inside and which data it works with.
+            Each part has its own entry.
+          </Chapter>
+          <Chapter title="A gap stays a gap" words="right">
+            Nobody can say where the data came from? Then the record says so, and an expert has to
+            look before anyone approves it.
+          </Chapter>
+        </ScrollScene>
+
+        <ScrollScene
+          title="How risks are managed"
+          picture="A round field of metal pins that rises into four peaks, one for each risk. Brass rings press the peaks below a line, until one rises again."
+          load={loadRisks}
+          labels={RISKS.map((risk) => risk.name)}
+        >
+          <Chapter title="Every system brings its own risks">
+            Each one says who could be harmed and how. These four are invented, for a tool that
+            sorts job applications.
+          </Chapter>
+          <Chapter title="Someone says how much is too much">
+            Whatever stands above the line can’t be approved as it is. The glow shows where work is
+            left to do.
+          </Chapter>
+          <Chapter title="Safeguards push the risks down">
+            A person reads every rejection. Fewer people can see the data. Each safeguard needs
+            evidence that it works.
+          </Chapter>
+          <Chapter title="Then time passes">
+            A review falls due, or a test report no longer fits. A risk can come back, and
+            Countersign puts it in front of someone again.
+          </Chapter>
+        </ScrollScene>
 
         <section id="record" className="relative bg-umber">
           <div className="gutter grid items-center gap-12 py-20 lg:grid-cols-[1fr_1.1fr] lg:gap-20 lg:py-32">

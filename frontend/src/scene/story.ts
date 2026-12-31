@@ -4,21 +4,12 @@
  *
  * 0 the statue · 1 the AI system arrives · 2 evidence is added · 3 the signature · 4 the model changes
  */
+import { between, cameraAt, type Shot } from "./camera";
+
 export const LAST_CHAPTER = 4;
 export const DOCUMENTS = 5;
 /** The document that stops being true when the model changes. */
 export const STALE_DOCUMENT = DOCUMENTS - 1;
-
-type Vec3 = readonly [number, number, number];
-/** `aside` moves the picture right on a wide screen, to keep it clear of the words. */
-type Shot = { eye: Vec3; target: Vec3; aside: number };
-
-const clamp = (value: number) => Math.min(1, Math.max(0, value));
-
-export function between(from: number, to: number, value: number): number {
-  const t = clamp((value - from) / (to - from));
-  return t * t * (3 - 2 * t);
-}
 
 /** Camera positions in metres. The figure is 1.6 m tall and stands at the origin. */
 const SHOTS: readonly Shot[] = [
@@ -29,25 +20,7 @@ const SHOTS: readonly Shot[] = [
   { eye: [1.3, 0.55, 3.5], target: [0.16, 1.03, 0.1], aside: 0 },
 ];
 
-const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
-
-/** The camera rests on each chapter and moves in the space between two of them. */
-export function shotAt(time: number): Shot {
-  const t = Math.min(LAST_CHAPTER, Math.max(0, time));
-  const from = Math.min(LAST_CHAPTER - 1, Math.floor(t));
-  const a = SHOTS[from] as Shot;
-  const b = SHOTS[from + 1] as Shot;
-  const move = between(0.12, 0.88, t - from);
-  return {
-    eye: mix(a.eye, b.eye, move),
-    target: mix(a.target, b.target, move),
-    aside: a.aside + (b.aside - a.aside) * move,
-  };
-}
+export const shotAt = (time: number) => cameraAt(SHOTS, time);
 
 /** 0 is scattered in the air, 1 is assembled in its pan. */
 export const systemAt = (time: number) => between(0.25, 0.9, time);
