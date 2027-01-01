@@ -1,0 +1,39 @@
+# Free hosting gives no command line on the server, so this runs the one command that needs it.
+# It uses the restricted account. See docs/hosting.md.
+name: Create an organisation
+
+on:
+  workflow_dispatch:
+    inputs:
+      name: { description: Name of the organisation, required: true }
+      email: { description: Email address of its first administrator, required: true }
+      site: { description: "Address of the site, such as https://countersign.vercel.app", required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  create:
+    name: Create it and print the invitation
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+      - run: uv sync --frozen --no-dev
+      - name: The link
+        env:
+          DJANGO_SECRET_KEY: not used by this command
+          POSTGRES_HOST: ${{ secrets.DATABASE_HOST }}
+          POSTGRES_DB: neondb
+          POSTGRES_USER: countersign_app
+          POSTGRES_PASSWORD: ${{ secrets.DATABASE_APP_PASSWORD }}
+          # As variables and not inside the command, so that a name can't become a command.
+          NAME: ${{ inputs.name }}
+          EMAIL: ${{ inputs.email }}
+          SITE: ${{ inputs.site }}
+        run: uv run --no-sync python manage.py start_organisation -- "$NAME" "$EMAIL" "$SITE"

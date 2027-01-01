@@ -82,15 +82,11 @@ def _keep_an_admin(member: Membership) -> None:
         )
 
 
-@transaction.atomic
-def create_organisation(name: str, admin: User) -> Organisation:
+def _create(name: str) -> Organisation:
+    """Only commands on the server create organisations, so there is no actor."""
     organisation = Organisation(name=name.strip())
     act_for_organisation(organisation.pk)
     organisation.save(force_insert=True)
-    member = Membership.objects.create(
-        organisation=organisation, user=admin, roles=[Role.ADMIN.value]
-    )
-    # Only a command on the server calls this, so there is no actor.
     record(
         Event.ORGANISATION_CREATED,
         organisation_id=organisation.pk,
@@ -98,8 +94,24 @@ def create_organisation(name: str, admin: User) -> Organisation:
         record_id=organisation.pk,
         changes={"name": (None, organisation.name)},
     )
+    return organisation
+
+
+@transaction.atomic
+def create_organisation(name: str, admin: User) -> Organisation:
+    organisation = _create(name)
+    member = Membership.objects.create(
+        organisation=organisation, user=admin, roles=[Role.ADMIN.value]
+    )
     _record_member(Event.MEMBER_JOINED, None, member, None, member.roles)
     return organisation
+
+
+@transaction.atomic
+def start_organisation(name: str, admin_email: str) -> str:
+    """For an administrator without an account. Returns the token with which they join."""
+    organisation = _create(name)
+    return _invite(organisation.pk, None, clean_email(admin_email), [Role.ADMIN.value])[1]
 
 
 @transaction.atomic
@@ -141,27 +153,33 @@ def invite(actor: Membership, email: str, roles: Collection[str]) -> tuple[Invit
     wanted = _checked(roles)
     if Membership.objects.filter(organisation_id=actor.organisation_id, user__email=email).exists():
         raise Refused("already_member", "This person is already a member.")
+    return _invite(actor.organisation_id, actor.user_id, email, wanted)
+
+
+def _invite(
+    organisation_id: UUID, actor_id: UUID | None, email: str, roles: list[str]
+) -> tuple[Invitation, str]:
     token = secrets.token_urlsafe(32)
     # A new invitation replaces the old one, whose link then stops working.
-    old = Invitation.objects.filter(organisation_id=actor.organisation_id, email=email).first()
+    old = Invitation.objects.filter(organisation_id=organisation_id, email=email).first()
     invitation, _ = Invitation.objects.update_or_create(
-        organisation_id=actor.organisation_id,
+        organisation_id=organisation_id,
         email=email,
         defaults={
-            "roles": wanted,
+            "roles": roles,
             "token_hash": _hash(token),
-            "invited_by_id": actor.user_id,
+            "invited_by_id": actor_id,
             "expires_at": timezone.now() + INVITATION_LIFE,
         },
     )
     record(
         Event.INVITATION_CREATED,
-        organisation_id=actor.organisation_id,
-        actor_id=actor.user_id,
+        organisation_id=organisation_id,
+        actor_id=actor_id,
         record_id=invitation.pk,
         changes={
             "email": (old and old.email, email),
-            "roles": (old and old.roles, wanted),
+            "roles": (old and old.roles, roles),
         },
     )
     return invitation, token
