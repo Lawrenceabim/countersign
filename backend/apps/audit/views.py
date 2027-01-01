@@ -13,6 +13,7 @@ from apps.tenancy.permissions import Action
 from apps.tenancy.views import OrganisationScopedView
 
 from .models import AuditEvent
+from .search import search
 from .serializers import AuditEventSerializer, AuditPageSerializer, PageSerializer
 
 PAGE = 50
@@ -22,6 +23,7 @@ PAGE = 50
 class AuditEventsView(OrganisationScopedView):
     """Newest first. `before` is the last event that the reader already has.
 
+    With search words or filters, it looks at the whole log and not only at one page.
     New events arrive at the front all the time, so page numbers would repeat some of them.
     """
 
@@ -39,8 +41,11 @@ class AuditEventsView(OrganisationScopedView):
             events = events.filter(
                 Q(created_at__lt=last.created_at) | Q(created_at=last.created_at, pk__lt=last.pk)
             )
+        wanted = {name: form.validated_data.get(name) for name in ("q", "kind", "since", "until")}
         found = list(
-            events.select_related("actor", "person").order_by("-created_at", "-id")[: PAGE + 1]
+            search(events, **wanted)
+            .select_related("actor", "person")
+            .order_by("-created_at", "-id")[: PAGE + 1]
         )
         page = found[:PAGE]
         return Response(

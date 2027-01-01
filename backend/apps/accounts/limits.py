@@ -60,6 +60,11 @@ def password_change_limits(user_id: str) -> list[Limit]:
     return [Limit("password change", user_id, 5)]
 
 
+def demo_limits(address: str) -> list[Limit]:
+    """Nothing is secret there, but each visit stores a session."""
+    return [Limit("demo", address, 20)]
+
+
 def seconds_to_wait(limits: list[Limit]) -> int:
     """Count one attempt and say how long to wait. 0 means that the password may be checked.
 

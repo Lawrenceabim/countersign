@@ -25,6 +25,28 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/demo:
+    post:
+      operationId: demo_create
+      description: Look around in an invented organisation, without an account.
+      tags:
+      - demo
+      security:
+      - session: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedIn'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/health:
     get:
       operationId: health_retrieve
@@ -138,6 +160,7 @@ paths:
       description: |-
         Newest first. `before` is the last event that the reader already has.
 
+        With search words or filters, it looks at the whole log and not only at one page.
         New events arrive at the front all the time, so page numbers would repeat some of them.
       parameters:
       - in: query
@@ -145,12 +168,41 @@ paths:
         schema:
           type: string
           format: uuid
+      - in: query
+        name: kind
+        schema:
+          enum:
+          - system
+          - review
+          - member
+          - invitation
+          - account
+          - organisation
+          type: string
+          minLength: 1
       - in: path
         name: organisation_id
         schema:
           type: string
           format: uuid
         required: true
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 100
+      - in: query
+        name: since
+        schema:
+          type: string
+          format: date-time
+        description: From this moment on.
+      - in: query
+        name: until
+        schema:
+          type: string
+          format: date-time
+        description: Before this moment.
       tags:
       - organisations
       security:
@@ -3037,13 +3089,17 @@ components:
         email:
           type: string
           format: email
-          maxLength: 254
+          readOnly: true
         name:
           type: string
-          maxLength: 120
+          readOnly: true
+        is_demo:
+          type: boolean
+          readOnly: true
       required:
       - email
       - id
+      - is_demo
       - name
     Version:
       type: object

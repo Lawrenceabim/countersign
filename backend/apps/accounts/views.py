@@ -7,7 +7,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.exceptions import Throttled, ValidationError
+from rest_framework.exceptions import NotFound, Throttled, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -24,7 +24,7 @@ from .serializers import (
     SignInSerializer,
     UserSerializer,
 )
-from .services import TooManyAttempts, WrongPassword, change_password, sign_in
+from .services import TooManyAttempts, WrongPassword, change_password, open_demo, sign_in
 from .sessions import end_sessions
 
 
@@ -33,6 +33,7 @@ class SessionView(APIView):
     """The visitor's own session: who am I, sign in, sign out."""
 
     permission_classes = (AllowAny,)
+    open_to_demo = True
 
     @extend_schema(responses=SessionSerializer)
     def get(self, request: Request) -> Response:
@@ -56,6 +57,25 @@ class SessionView(APIView):
     def delete(self, request: Request) -> Response:
         logout(request._request)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DemoView(APIView):
+    """Look around in an invented organisation, without an account."""
+
+    permission_classes = (AllowAny,)
+    open_to_demo = True
+
+    @extend_schema(request=None, responses=SignedInSerializer)
+    def post(self, request: Request) -> Response:
+        if request.user.is_authenticated and not request.user.is_demo:
+            raise Problem("signed_in", "You are signed in. Sign out first to see the demo.")
+        try:
+            user = open_demo(request._request)
+        except User.DoesNotExist:
+            raise NotFound from None
+        except TooManyAttempts as error:
+            raise Throttled(wait=error.seconds) from None
+        return Response({"user": UserSerializer(user).data})
 
 
 class OtherSessionsView(APIView):

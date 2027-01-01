@@ -13,6 +13,7 @@ from apps.core.request_context import note
 
 from .limits import (
     client_address,
+    demo_limits,
     forget,
     password_change_limits,
     seconds_to_wait,
@@ -34,15 +35,19 @@ class WrongPassword(Exception):
     """Also raised for an unknown address and a closed account, so nobody can tell them apart."""
 
 
+def _new_session(request: HttpRequest, user: User) -> None:
+    request.session.flush()
+    login(request, user)
+    Session.objects.filter(expire_date__lt=timezone.now()).delete()
+    request.session[SIGNED_IN_AT] = request.session[SEEN_AT] = int(time.time())
+
+
 @transaction.atomic
 def start_session(request: HttpRequest, user: User) -> None:
     """Sign in someone whose identity has just been proved."""
     # Django keeps the old key when the same person signs in again. A new one makes a copy of
     # the old key worthless.
-    request.session.flush()
-    login(request, user)
-    Session.objects.filter(expire_date__lt=timezone.now()).delete()
-    request.session[SIGNED_IN_AT] = request.session[SEEN_AT] = int(time.time())
+    _new_session(request, user)
     record_for_account(Event.ACCOUNT_SIGNED_IN, user)
     note(user_id=user.pk)
     logger.info("Signed in")
@@ -59,6 +64,20 @@ def sign_in(request: HttpRequest, email: str, password: str) -> User:
         raise WrongPassword
     forget(limits)
     start_session(request, user)
+    return user
+
+
+def open_demo(request: HttpRequest) -> User:
+    """Let a visitor in without a password. `CookieSession` refuses every change they try.
+
+    It leaves no entry in the audit log of the demo, or visits would soon be all that it shows.
+    """
+    user = User.objects.get(is_demo=True, is_active=True)
+    if wait := seconds_to_wait(demo_limits(client_address(request))):
+        raise TooManyAttempts(wait)
+    with transaction.atomic():
+        _new_session(request, user)
+    logger.info("Opened the demo")
     return user
 
 

@@ -65,7 +65,7 @@ jobs:
           POSTGRES_PASSWORD: ${{ secrets.DATABASE_OWNER_PASSWORD }}
           APP_DB_USER: countersign_app
           APP_DB_PASSWORD: ${{ secrets.DATABASE_APP_PASSWORD }}
-        run: uv run --no-sync python manage.py prepare_database
+        run: uv run --no-sync python manage.py prepare_database --demo
       - name: Ask Vercel for a new version of the site
         if: steps.plan.outputs.go
         env:

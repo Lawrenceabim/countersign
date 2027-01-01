@@ -4,6 +4,7 @@ from rest_framework import serializers
 from apps.accounts.models import User
 
 from .models import AuditEvent
+from .search import MOST_WORDS, Kind
 
 
 class PersonSerializer(serializers.ModelSerializer[User]):
@@ -49,4 +50,15 @@ class AuditPageSerializer(serializers.Serializer[None]):
 
 
 class PageSerializer(serializers.Serializer[None]):
+    """Everything except `before` narrows the search. Each word of `q` has to match."""
+
     before = serializers.UUIDField(required=False)
+    q = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    kind = serializers.ChoiceField(required=False, choices=Kind.choices)
+    since = serializers.DateTimeField(required=False, help_text="From this moment on.")
+    until = serializers.DateTimeField(required=False, help_text="Before this moment.")
+
+    def validate_q(self, text: str) -> str:
+        if len(text.split()) > MOST_WORDS:
+            raise serializers.ValidationError(f"Search for {MOST_WORDS} words at most.")
+        return text

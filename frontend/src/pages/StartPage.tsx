@@ -42,14 +42,10 @@ const NOW = [
   ["Warnings after a change", "When a system changes, its approval asks for a second look."],
   ["A history you can trust", "Every change of a description is a new version. Old ones stay."],
   ["People with clear roles", "Five roles decide who may do what, and who may only read."],
-  ["An audit log", "Who did what and when. Nobody can edit or delete an entry."],
+  ["An audit log you can search", "Who did what and when. Nobody can edit or delete an entry."],
   ["Separate organisations", "The database itself keeps them apart, not only the program."],
 ] as const;
 const NEXT = [
-  [
-    "A demo",
-    "An invented organisation that you can look around in, without an account of your own.",
-  ],
   ["Uploaded files", "Evidence that Countersign keeps itself, so that it can’t change later."],
   ["Incidents", "What went wrong with a system, and what was done about it."],
 ] as const;
@@ -101,15 +97,15 @@ export function StartPage() {
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 lg:mt-9">
                 <a
-                  href="#record"
+                  href="/demo"
                   className="inline-flex min-h-12 items-center bg-bone px-6 font-semibold text-ink transition-colors hover:bg-white"
                 >
-                  See a sample decision
+                  Look around the demo
                 </a>
                 <p className="text-stone">or scroll to follow one case</p>
               </div>
               <p className="mt-6 text-[15px] text-stone">
-                Countersign is still being built.{" "}
+                The demo needs no account, and everything in it is invented.{" "}
                 <a href="#today" className="text-bone underline underline-offset-4">
                   See what works today
                 </a>
@@ -240,6 +236,7 @@ export function StartPage() {
             {[
               ["What works today", "#today"],
               ["A sample decision", "#record"],
+              ["Demo", "/demo"],
               ["Sign in", "/organisations"],
             ].map(([name, address]) => (
               <a

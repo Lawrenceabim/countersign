@@ -13,17 +13,50 @@ import {
   SEVERITY,
   type Severity,
 } from "./reviews";
-import type { components } from "./schema";
+import type { components, paths } from "./schema";
 import { PARTS, type Part, STAGES, type Stage } from "./systems";
 
 export type AuditEvent = components["schemas"]["AuditEvent"];
 
+type Query = NonNullable<
+  paths["/api/v1/organisations/{organisation_id}/audit-events"]["get"]["parameters"]["query"]
+>;
+export type Kind = NonNullable<Query["kind"]>;
+
+export const KINDS = {
+  system: "AI systems",
+  review: "Reviews and decisions",
+  member: "Members",
+  invitation: "Invitations",
+  account: "Sign-ins and passwords",
+  organisation: "The organisation",
+} as const satisfies Record<Kind, string>;
+
+/** What somebody filled in. `from` and `to` are days in their own time zone, both included. */
+export type Search = { q: string; kind: Kind | ""; from: string; to: string };
+export const NO_SEARCH: Search = { q: "", kind: "", from: "", to: "" };
+
+const midnight = (day: string, plus = 0) => {
+  const date = new Date(`${day}T00:00`);
+  date.setDate(date.getDate() + plus);
+  return date.toISOString();
+};
+
 /** Newest first. `before` is the last event that is already on the page. */
-export const auditEvents = (organisation_id: string, before?: string) =>
-  call("get", "/api/v1/organisations/{organisation_id}/audit-events", {
+export function auditEvents(organisation_id: string, search = NO_SEARCH, before?: string) {
+  const { q, kind, from, to } = search;
+  const query: Query = {
+    ...(q.trim() && { q: q.trim() }),
+    ...(kind && { kind }),
+    ...(from && { since: midnight(from) }),
+    ...(to && { until: midnight(to, 1) }),
+    ...(before && { before }),
+  };
+  return call("get", "/api/v1/organisations/{organisation_id}/audit-events", {
     ids: { organisation_id },
-    query: before ? { before } : {},
+    query,
   });
+}
 
 type Changes = AuditEvent["changes"];
 

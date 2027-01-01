@@ -67,7 +67,12 @@ export function SessionGate({
       ) : (
         user === null && (
           <SignInForm onSignIn={setUser}>
-            Accounts are created by the people who run Countersign for your organisation.
+            Accounts are created by the people who run Countersign for your organisation. Without
+            one, you can{" "}
+            <a href="/demo" className="text-bone underline underline-offset-4">
+              look around in the demo
+            </a>
+            .
           </SignInForm>
         )
       )}

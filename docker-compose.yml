@@ -20,7 +20,7 @@ services:
   # restricted account that the API uses. Only this service knows the owner's password.
   prepare:
     build: ./backend
-    command: python manage.py prepare_database
+    command: python manage.py prepare_database --demo
     environment:
       DJANGO_DEBUG: "true"
       POSTGRES_HOST: db

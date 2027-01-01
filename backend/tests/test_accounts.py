@@ -91,7 +91,12 @@ def test_sign_in_and_out(client: Client, user: User) -> None:
     response = sign_in(client, email=" MARA@example.com")
 
     assert response.status_code == 200
-    expected = {"id": str(user.pk), "email": "mara@example.com", "name": "Mara Lindqvist"}
+    expected = {
+        "id": str(user.pk),
+        "email": "mara@example.com",
+        "name": "Mara Lindqvist",
+        "is_demo": False,
+    }
     assert response.json() == {"user": expected}
     assert who(client) == expected
 

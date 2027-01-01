@@ -33,6 +33,8 @@ class User(AbstractBaseUser):
     email = models.EmailField(unique=True)
     name = models.CharField(max_length=120)
     is_active = models.BooleanField(default=True)
+    # The one account that every visitor of the demo shares. It can read and never change anything.
+    is_demo = models.BooleanField(default=False, db_default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects: ClassVar[UserManager] = UserManager()
@@ -44,6 +46,9 @@ class User(AbstractBaseUser):
         constraints: ClassVar[list[models.BaseConstraint]] = [
             models.CheckConstraint(
                 condition=models.Q(email=Lower("email")), name="accounts_user_email_lowercase"
+            ),
+            models.UniqueConstraint(
+                fields=["is_demo"], condition=models.Q(is_demo=True), name="accounts_user_one_demo"
             ),
         ]
 

@@ -1,6 +1,22 @@
-import { useEffect, useState } from "react";
-import { type AuditEvent, actorName, auditEvents, describe } from "../api/audit";
-import { FormMessage, quietButton } from "../components/form";
+import { type SubmitEvent, useEffect, useState } from "react";
+import {
+  type AuditEvent,
+  actorName,
+  auditEvents,
+  describe,
+  KINDS,
+  type Kind,
+  NO_SEARCH,
+  type Search,
+} from "../api/audit";
+import {
+  Field,
+  FormMessage,
+  linkButton,
+  primaryButton,
+  quietButton,
+  Select,
+} from "../components/form";
 import { PageHeading } from "../components/PageHeading";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
 
@@ -23,26 +39,38 @@ export function AuditLogPage() {
   const { id, name, allowed_actions } = useOrganisation();
   const may = allowed_actions.includes("read_audit_log");
   const [events, setEvents] = useState<AuditEvent[]>();
+  // What the entries on the page were searched with, not what is being typed.
+  const [search, setSearch] = useState(NO_SEARCH);
   const [hasOlder, setHasOlder] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
 
   useEffect(() => {
     if (!may) return;
-    auditEvents(id).then(
-      (page) => {
-        setEvents(page.events);
-        setHasOlder(page.has_older);
-      },
-      (reason) => setMessage(fail(reason).message),
-    );
-  }, [id, may, fail]);
+    // Answers can arrive in another order than the questions.
+    let current = true;
+    setBusy(true);
+    setMessage(undefined);
+    auditEvents(id, search)
+      .then(
+        (page) => {
+          if (!current) return;
+          setEvents(page.events);
+          setHasOlder(page.has_older);
+        },
+        (reason) => current && setMessage(fail(reason).message),
+      )
+      .finally(() => current && setBusy(false));
+    return () => {
+      current = false;
+    };
+  }, [id, may, fail, search]);
 
   async function older() {
     setBusy(true);
     setMessage(undefined);
     try {
-      const page = await auditEvents(id, events?.at(-1)?.id);
+      const page = await auditEvents(id, search, events?.at(-1)?.id);
       setEvents((shown = []) => [...shown, ...page.events]);
       setHasOlder(page.has_older);
     } catch (reason) {
@@ -68,6 +96,10 @@ export function AuditLogPage() {
             Who did what, newest first. Nobody can change or delete an entry here, not even an
             administrator. Times are for {zone}.
           </p>
+          <SearchForm busy={busy} onSearch={setSearch} />
+          <p role="status" className="mt-8 text-stone not-empty:mb-[-1rem]">
+            {search !== NO_SEARCH && !busy && found(events.length, hasOlder)}
+          </p>
           {byDay(events).map(([name, entries]) => (
             <section key={name} className="mt-12">
               <h2 className="text-2xl">{name}</h2>
@@ -91,6 +123,68 @@ export function AuditLogPage() {
         </div>
       )}
     </>
+  );
+}
+
+const found = (shown: number, more: boolean) => {
+  if (shown === 0) return "No entry matches. Try fewer words or a longer period.";
+  if (more) return `The newest ${shown} entries that match`;
+  return shown === 1 ? "1 entry matches" : `${shown} entries match`;
+};
+
+/** It asks the API, so it finds entries that aren't on the page yet. */
+function SearchForm({ busy, onSearch }: { busy: boolean; onSearch: (search: Search) => void }) {
+  const [words, setWords] = useState(NO_SEARCH);
+  const set = (part: keyof Search) => (event: { target: { value: string } }) =>
+    setWords({ ...words, [part]: event.target.value });
+  function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSearch({ ...words });
+  }
+  return (
+    <search aria-label="Audit log">
+      <form onSubmit={submit} className="mt-8 grid gap-5 bg-night p-5 sm:grid-cols-3 sm:p-7">
+        <div className="sm:col-span-3">
+          <Field
+            label="Search"
+            type="search"
+            maxLength={100}
+            hint="A person, a system or what happened. For example: approved chat"
+            value={words.q}
+            onChange={set("q")}
+          />
+        </div>
+        <Select
+          label="About"
+          value={words.kind}
+          onChange={(event) => setWords({ ...words, kind: event.target.value as Kind | "" })}
+        >
+          <option value="">Everything</option>
+          {Object.entries(KINDS).map(([kind, name]) => (
+            <option key={kind} value={kind}>
+              {name}
+            </option>
+          ))}
+        </Select>
+        <Field label="From" type="date" max={words.to} value={words.from} onChange={set("from")} />
+        <Field label="To" type="date" min={words.from} value={words.to} onChange={set("to")} />
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-3 sm:col-span-3">
+          <button type="submit" className={primaryButton} disabled={busy}>
+            Search
+          </button>
+          <button
+            type="button"
+            className={linkButton}
+            onClick={() => {
+              setWords(NO_SEARCH);
+              onSearch(NO_SEARCH);
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      </form>
+    </search>
   );
 }
 

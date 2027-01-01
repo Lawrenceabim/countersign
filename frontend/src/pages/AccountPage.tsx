@@ -13,11 +13,12 @@ export function AccountPage() {
     <>
       <PageHeading above={user.name}>Your account</PageHeading>
       <p className="mt-3 text-lg text-stone">{user.email}</p>
+      {user.is_demo && <p className="mt-6">Every visitor of the demo shares this account.</p>}
       <div className="mt-6">
         <FormMessage>{message}</FormMessage>
       </div>
 
-      <div className="mt-8 grid gap-14 lg:grid-cols-2 lg:gap-20">
+      <div hidden={user.is_demo} className="mt-8 grid gap-14 lg:grid-cols-2 lg:gap-20">
         <PasswordForm fail={fail} />
         <section>
           <h2 className="text-3xl">Other devices</h2>

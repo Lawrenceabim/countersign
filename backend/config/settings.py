@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "apps.audit",
     "apps.registry",
     "apps.reviews",
+    "apps.demo",
 ]
 
 MIDDLEWARE = [
