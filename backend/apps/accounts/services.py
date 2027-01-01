@@ -1,7 +1,8 @@
+import hashlib
 import logging
 import time
 
-from django.contrib.auth import authenticate, login, update_session_auth_hash
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -19,7 +20,7 @@ from .limits import (
     seconds_to_wait,
     sign_in_limits,
 )
-from .models import Session, User
+from .models import PasswordReset, Session, User
 from .sessions import SEEN_AT, SIGNED_IN_AT, end_sessions
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,10 @@ class TooManyAttempts(Exception):
 
 class WrongPassword(Exception):
     """Also raised for an unknown address and a closed account, so nobody can tell them apart."""
+
+
+class ResetLinkGone(Exception):
+    """The link is unknown, used, replaced or expired, or the account is closed."""
 
 
 def _new_session(request: HttpRequest, user: User) -> None:
@@ -95,7 +100,46 @@ def change_password(request: HttpRequest, user: User, current: str, new: str) ->
     with transaction.atomic():
         user.set_password(new)
         user.save(update_fields=["password"])
+        PasswordReset.objects.filter(user=user).delete()
         end_sessions(user, keep=request.session.session_key)
         update_session_auth_hash(request, user)
         record_for_account(Event.ACCOUNT_PASSWORD_CHANGED, user)
     logger.info("Password changed")
+
+
+def find_reset(token: str) -> PasswordReset:
+    # The same hash as in the database function `password_reset_link`.
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    reset = (
+        PasswordReset.objects.select_related("user")
+        .filter(
+            token_hash=token_hash,
+            expires_at__gt=timezone.now(),
+            user__is_active=True,
+            user__is_demo=False,
+        )
+        .first()
+    )
+    if reset is None:
+        raise ResetLinkGone
+    return reset
+
+
+@transaction.atomic
+def reset_password(request: HttpRequest, token: str, password: str) -> None:
+    """Set a new password and sign the person out everywhere. They sign in with it afterwards."""
+    reset = find_reset(token)
+    user = reset.user
+    validate_password(password, user)
+    # If two requests use the link at the same moment, the second waits here and finds nothing.
+    if not PasswordReset.objects.filter(pk=reset.pk, token_hash=reset.token_hash).delete()[0]:
+        raise ResetLinkGone
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    if request.user == user:
+        logout(request)
+    end_sessions(user)
+    forget(sign_in_limits(user.email, client_address(request)))
+    record_for_account(Event.ACCOUNT_PASSWORD_RESET, user)
+    note(user_id=user.pk)
+    logger.info("Password reset")

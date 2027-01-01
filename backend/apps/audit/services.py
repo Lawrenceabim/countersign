@@ -49,6 +49,7 @@ class Event(StrEnum):
     REVIEW_DECIDED = "review.decided"
     ACCOUNT_SIGNED_IN = "account.signed_in"
     ACCOUNT_PASSWORD_CHANGED = "account.password_changed"  # noqa: S105
+    ACCOUNT_PASSWORD_RESET = "account.password_reset"  # noqa: S105
 
 
 def record(

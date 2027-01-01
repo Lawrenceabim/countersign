@@ -23,4 +23,4 @@ An approval is only worth something if we know who gave it. So a stolen or forgo
 - Every signed-in request reads the session from the database.
 - Somebody who guesses from six or more addresses can block an account's sign-in while they keep going. Open sessions are not affected. The limit is a compromise between that and unlimited guessing.
 - `DJANGO_TRUSTED_PROXIES` has to match the hosting. Too high, and visitors can fake their address. Too low, and all visitors share one limit.
-- Not built yet: password reset by email, a second factor, and a check against leaked passwords. The list of common passwords is short: it lets `passwordpassword` through. All three should exist before real organisations use this.
+- Not built yet: password reset by email (until then, see [ADR 0022](0022-reset-links.md)), a second factor, and a check against leaked passwords. The list of common passwords is short: it lets `passwordpassword` through. All three should exist before real organisations use this.

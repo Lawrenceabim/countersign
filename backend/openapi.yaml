@@ -1451,6 +1451,58 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/password-reset:
+    post:
+      operationId: password_reset_create
+      tags:
+      - password-reset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordReset'
+        required: true
+      security:
+      - session: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/password-reset/preview:
+    post:
+      operationId: password_reset_preview_create
+      description: Whose password a link resets. The token travels in the body, so
+        no log records it.
+      tags:
+      - password-reset
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetToken'
+        required: true
+      security:
+      - session: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetPreview'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/session:
     get:
       operationId: session_retrieve
@@ -2378,6 +2430,18 @@ components:
       required:
       - current_password
       - new_password
+    PasswordReset:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          maxLength: 128
+      required:
+      - password
+      - token
     Person:
       type: object
       properties:
@@ -2530,6 +2594,22 @@ components:
       - regions
       - stage
       - vendor
+    ResetPreview:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    ResetToken:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+      required:
+      - token
     Return:
       type: object
       description: '`based_on` is the revision that was on the person''s screen.'

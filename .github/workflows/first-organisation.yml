@@ -1,5 +1,7 @@
 # Free hosting gives no command line on the server, so this runs the one command that needs it.
 # It uses the restricted account. See docs/hosting.md.
+# It prints a link that makes its reader an administrator, so it refuses to run in a public
+# repository, where everyone can read the log.
 name: Create an organisation
 
 on:
@@ -15,7 +17,7 @@ permissions:
 jobs:
   create:
     name: Create it and print the invitation
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

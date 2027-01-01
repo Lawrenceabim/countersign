@@ -133,6 +133,19 @@ export function SignInForm({
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
+      <details className="mt-7">
+        <summary className="w-fit cursor-pointer underline underline-offset-4">
+          Forgot your password?
+        </summary>
+        <div className="mt-4 grid gap-3 text-stone">
+          <p>First look at the passwords that your browser or phone has saved.</p>
+          <p>
+            If it isn’t there, ask the people who run Countersign for a reset link. It works once,
+            for one hour. Administrators can’t make one, so that nobody can approve anything in your
+            name.
+          </p>
+        </div>
+      </details>
     </>
   );
 }

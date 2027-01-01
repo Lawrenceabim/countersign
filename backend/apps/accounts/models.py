@@ -84,3 +84,20 @@ class SignInAttempt(models.Model):
 
     def __str__(self) -> str:
         return f"{self.key[:8]} at {self.at}"
+
+
+class PasswordReset(models.Model):
+    """A link with which a person chooses a new password. It is deleted when it is used.
+
+    Only the owner of the database can add one, with the function `password_reset_link`. The
+    server's own account can't, so no mistake in the API can open somebody's account.
+    Only a hash of the link's secret is stored.
+    """
+
+    # One at a time: a new link replaces the old one.
+    user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True, related_name="+")
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return f"for {self.user_id}"

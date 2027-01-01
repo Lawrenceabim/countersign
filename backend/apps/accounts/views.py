@@ -19,12 +19,24 @@ from .models import User
 from .serializers import (
     EndedSerializer,
     PasswordChangeSerializer,
+    PasswordResetSerializer,
+    ResetPreviewSerializer,
+    ResetTokenSerializer,
     SessionSerializer,
     SignedInSerializer,
     SignInSerializer,
     UserSerializer,
 )
-from .services import TooManyAttempts, WrongPassword, change_password, open_demo, sign_in
+from .services import (
+    ResetLinkGone,
+    TooManyAttempts,
+    WrongPassword,
+    change_password,
+    find_reset,
+    open_demo,
+    reset_password,
+    sign_in,
+)
 from .sessions import end_sessions
 
 
@@ -105,4 +117,43 @@ class PasswordView(APIView):
             raise ValidationError({"current_password": ["This password is wrong."]}) from None
         except InvalidPassword as error:
             raise ValidationError({"new_password": error.messages}) from None
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+_LINK_GONE = "This link has expired or was already used. Ask for a new one."
+
+
+@method_decorator(never_cache, name="dispatch")
+class ResetPreviewView(APIView):
+    """Whose password a link resets. The token travels in the body, so no log records it."""
+
+    permission_classes = (AllowAny,)
+    open_to_demo = True
+
+    @extend_schema(request=ResetTokenSerializer, responses=ResetPreviewSerializer)
+    def post(self, request: Request) -> Response:
+        form = ResetTokenSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        try:
+            reset = find_reset(form.validated_data["token"])
+        except ResetLinkGone:
+            raise NotFound(_LINK_GONE) from None
+        return Response({"email": reset.user.email})
+
+
+@method_decorator(never_cache, name="dispatch")
+class PasswordResetView(APIView):
+    permission_classes = (AllowAny,)
+    open_to_demo = True
+
+    @extend_schema(request=PasswordResetSerializer, responses={204: None})
+    def post(self, request: Request) -> Response:
+        form = PasswordResetSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        try:
+            reset_password(request._request, **form.validated_data)
+        except ResetLinkGone:
+            raise NotFound(_LINK_GONE) from None
+        except InvalidPassword as error:
+            raise ValidationError({"password": error.messages}) from None
         return Response(status=status.HTTP_204_NO_CONTENT)

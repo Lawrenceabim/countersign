@@ -23,3 +23,13 @@ export const changePassword = (current: string, next: string) =>
   call("put", "/api/v1/account/password", {
     body: { current_password: current, new_password: next },
   });
+
+/** Whose password the link resets. */
+export async function previewReset(token: string) {
+  // The first answer brings the cookie that the second request needs.
+  await currentUser();
+  return (await call("post", "/api/v1/password-reset/preview", { body: { token } })).email;
+}
+
+export const resetPassword = (token: string, password: string) =>
+  call("post", "/api/v1/password-reset", { body: { token, password } });

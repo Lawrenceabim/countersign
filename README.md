@@ -50,6 +50,13 @@ docker compose exec api python manage.py create_organisation "Your Organisation"
 Sign in at <http://localhost:3000/organisations>. Everyone else joins with an invitation link that you create on
 the members page. Countersign doesn't send emails yet, so you pass the link on yourself.
 
+If someone forgets their password, make a link with which they choose a new one:
+
+```sh
+docker compose exec db psql -U countersign -c \
+  "SELECT password_reset_link('you@example.com', 'http://localhost:3000')"
+```
+
 Stop with `Ctrl+C`. `docker compose down --volumes` also deletes the local data.
 
 ## Work on the code
@@ -104,7 +111,7 @@ npm run check && npm test && npm run build
 | Addresses and menu | `frontend/src/pages/routes.tsx`, `frontend/src/components/Layout.tsx` | React Router. To add a page inside an organisation, add it to both files. |
 | Types of the API | `backend/openapi.yaml`, `frontend/src/api/schema.ts` | Made from the code. See [ADR 0013](docs/adr/0013-types-from-the-api.md). |
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
-| Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
+| Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md), and [ADR 0022](docs/adr/0022-reset-links.md) for forgotten passwords. |
 | Organisations | `backend/apps/tenancy/` | Members and invitations. Every rule about who may do what is in `permissions.py`. See [ADR 0009](docs/adr/0009-organisations-and-roles.md). |
 | AI systems | `backend/apps/registry/` | The register. Each description is a version that nobody can change later. See [ADR 0015](docs/adr/0015-register-and-versions.md). |
 | Reviews | `backend/apps/reviews/` | The written assessment with its risks, and who sent it or sent it back. `MOVES` in `services.py` says what is possible when. See [ADR 0016](docs/adr/0016-reviews.md). Decisions keep a frozen copy of what they rest on. See [ADR 0017](docs/adr/0017-decisions.md). |

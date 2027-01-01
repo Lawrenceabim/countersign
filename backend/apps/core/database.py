@@ -12,6 +12,8 @@ ACCESS: dict[str, tuple[str, ...]] = {
     "accounts_user": ("SELECT", "INSERT", "UPDATE"),
     "accounts_session": ("SELECT", "INSERT", "UPDATE", "DELETE"),
     "accounts_signinattempt": ("SELECT", "INSERT", "DELETE"),
+    # No INSERT: only the owner makes reset links.
+    "accounts_passwordreset": ("SELECT", "DELETE"),
     "tenancy_organisation": ("SELECT", "INSERT", "UPDATE"),
     "tenancy_membership": ("SELECT", "INSERT", "UPDATE", "DELETE"),
     "tenancy_invitation": ("SELECT", "INSERT", "UPDATE", "DELETE"),
