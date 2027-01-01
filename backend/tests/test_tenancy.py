@@ -77,6 +77,7 @@ def fill(route: str, **ids: Any) -> str:
         "system_id",
         "review_id",
         "risk_id",
+        "condition_id",
     ):
         route = route.replace(f"<uuid:{part}>", str(ids.get(part, uuid4())))
     assert "<" not in route, f"Teach this test about the new part in {route}"

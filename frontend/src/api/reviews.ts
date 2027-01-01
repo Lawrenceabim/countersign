@@ -10,6 +10,15 @@ export type Sent = Schemas["Sent"];
 export type SavedRisk = Schemas["Risk"];
 export type Decision = Schemas["Decision"];
 export type DecisionRecord = Schemas["Record"];
+export type Classification = Schemas["Classification"];
+export type Suggestion = Schemas["Suggestion"];
+export type Screening = Review["screening"];
+export type ScreeningQuestion = Schemas["Question"];
+export type Level = NonNullable<Classification["confirmed"]>["level"];
+export type Safeguard = Schemas["Safeguard"];
+export type SafeguardStatus = NonNullable<Safeguard["status"]>;
+export type Condition = Schemas["Condition"];
+export type NewCondition = Schemas["WriteCondition"];
 export type Severity = SavedRisk["severity"];
 
 export const STATES = {
@@ -57,6 +66,30 @@ export const RISK_PARTS = {
 export type RiskPart = keyof typeof RISK_PARTS;
 export type Risk = Omit<SavedRisk, "id">;
 
+/** Where a system stands under the EU AI Act. Our words for it, and not those of the law. */
+export const LEVEL = {
+  prohibited: ["Prohibited practice", "The law bans this use."],
+  high: ["High risk", "Allowed, with many duties."],
+  transparency: ["Transparency duties", "Allowed. People have to know that it is AI."],
+  minimal: ["No special duties", "Allowed. Only the duty to help your people understand AI."],
+  outside: ["Outside the AI Act", "The AI Act doesn’t apply. Other laws still do."],
+} as const satisfies Record<Level, readonly [string, string]>;
+export const UNCLEAR = [
+  "Not clear",
+  "Something is still unknown, and it could make the level stricter.",
+] as const;
+export const levelWords = (level: Classification["level"]) =>
+  level === "unclear" ? UNCLEAR : LEVEL[level];
+
+export const SAFEGUARD = {
+  in_place: "In place",
+  planned: "Planned",
+  missing: "Missing",
+  not_needed: "Not needed",
+} as const satisfies Record<SafeguardStatus, string>;
+/** An approval needs a condition for each of these. */
+export const isGap = ({ status }: Safeguard) => status === "planned" || status === "missing";
+
 const ALL = "/api/v1/organisations/{organisation_id}/reviews" as const;
 const ONE = `${ALL}/{review_id}` as const;
 const OF_SYSTEM = "/api/v1/organisations/{organisation_id}/systems/{system_id}/reviews" as const;
@@ -74,6 +107,28 @@ type Based<T = unknown> = T & { based_on: number };
 export const review = (ids: Ids) => call("get", ONE, { ids });
 export const writeAnswers = (ids: Ids, body: Based<Answers>) =>
   call("put", `${ONE}/assessment`, { ids, body });
+export const screeningQuestions = (organisation_id: string) =>
+  call("get", "/api/v1/organisations/{organisation_id}/screening-questions", {
+    ids: { organisation_id },
+  });
+export const answerScreening = (ids: Ids, body: Based<{ answers: Screening }>) =>
+  call("put", `${ONE}/screening`, { ids, body });
+export const classify = (ids: Ids, body: Based<{ level: Level; reason: string }>) =>
+  call("post", `${ONE}/classification`, { ids, body });
+export type SafeguardWords = Pick<Safeguard, "note" | "evidence"> & { status: SafeguardStatus };
+export const setSafeguard = (ids: Ids, body: Based<SafeguardWords & { control: string }>) =>
+  call("put", `${ONE}/safeguards`, { ids, body: body as Schemas["SetSafeguard"] });
+export const openConditions = (organisation_id: string) =>
+  call("get", "/api/v1/organisations/{organisation_id}/conditions", { ids: { organisation_id } });
+export const completeCondition = (
+  organisation_id: string,
+  condition_id: string,
+  body: { note: string; url: string },
+) =>
+  call("post", "/api/v1/organisations/{organisation_id}/conditions/{condition_id}/done", {
+    ids: { organisation_id, condition_id },
+    body,
+  });
 export const addRisk = (ids: Ids, body: Based<Risk>) => call("post", `${ONE}/risks`, { ids, body });
 export const changeRisk = (ids: Ids, risk_id: string, body: Based<Risk>) =>
   call("put", `${ONE}/risks/{risk_id}`, { ids: { ...ids, risk_id }, body });
@@ -88,7 +143,12 @@ export const withdrawReview = (ids: Ids, body: Based<{ note: string }>) =>
 
 export const decide = (
   ids: Ids,
-  body: Based<{ outcome: Decision["outcome"]; reason: string; valid_until: string | null }>,
+  body: Based<{
+    outcome: Decision["outcome"];
+    reason: string;
+    valid_until: string | null;
+    conditions: NewCondition[];
+  }>,
 ) => call("post", `${ONE}/decision`, { ids, body });
 export const decisionRecord = (ids: Ids) => call("get", `${ONE}/decision`, { ids });
 
@@ -104,6 +164,8 @@ export function standing(decision: Decision | undefined): { words: string; open:
       return { words: `Approved until ${until}`, open: false };
     case "changed":
       return { words: "Approved, but changed since", open: true };
+    case "overdue":
+      return { words: "Approved, but a condition is overdue", open: true };
     case "expired":
       return { words: `Approval ended on ${until}`, open: true };
     case "rejected":
@@ -128,6 +190,9 @@ export function changedSince(now: Step, before: Step): string[] {
   const names: string[] = ALL_QUESTIONS.filter((one) => a[one] !== b[one]).map((one) =>
     QUESTIONS[one][0].toLowerCase(),
   );
+  const act = (sent: Sent) => JSON.stringify(sent.classification?.answers);
+  if (act(a) !== act(b)) names.push("answers about the EU AI Act");
+  if (JSON.stringify(a.safeguards) !== JSON.stringify(b.safeguards)) names.push("safeguards");
   const parts = Object.keys(RISK_PARTS) as RiskPart[];
   const flat = (sent: Sent) => JSON.stringify(sent.risks.map((risk) => parts.map((p) => risk[p])));
   if (flat(a) !== flat(b)) names.push("risks");

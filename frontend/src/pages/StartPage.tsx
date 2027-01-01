@@ -35,6 +35,9 @@ function Chapter({
 const NOW = [
   ["A register of AI systems", "What each one does, who supplies it, and who looks after it."],
   ["Written reviews", "What could go wrong, for whom, and questions from a second person."],
+  ["EU AI Act levels", "Guided questions suggest a level. A person confirms it, never an AI."],
+  ["Safeguards and evidence", "What protects people, and a link to the document that shows it."],
+  ["Conditions", "An approval names what still has to be done, by whom and by when."],
   ["Approvals with a record", "Someone else decides. The record keeps what it was based on."],
   ["Warnings after a change", "When a system changes, its approval asks for a second look."],
   ["A history you can trust", "Every change of a description is a new version. Old ones stay."],
@@ -43,9 +46,12 @@ const NOW = [
   ["Separate organisations", "The database itself keeps them apart, not only the program."],
 ] as const;
 const NEXT = [
-  ["EU AI Act levels", "Guided questions. A person confirms every answer, never an AI."],
-  ["Safeguards and evidence", "Each safeguard points to the document that proves it."],
-  ["Conditions", "An approval can name what has to be done, by whom and by when."],
+  [
+    "A demo",
+    "An invented organisation that you can look around in, without an account of your own.",
+  ],
+  ["Uploaded files", "Evidence that Countersign keeps itself, so that it can’t change later."],
+  ["Incidents", "What went wrong with a system, and what was done about it."],
 ] as const;
 
 function Steps({ title, steps }: { title: string; steps: readonly (readonly string[])[] }) {
@@ -177,9 +183,9 @@ export function StartPage() {
                 An answer you can show an auditor
               </h2>
               <p className="mt-6 max-w-[44ch] text-lg text-stone">
-                Every decision will become one page: what was approved, for whom, until when, on
-                which facts, and by whom. Nobody will be able to edit it. A new decision replaces it
-                and the old one stays readable.
+                Every decision becomes one page: what was approved, for whom, until when, on which
+                facts, and by whom. Nobody can edit it. A new decision replaces it and the old one
+                stays readable.
               </p>
             </div>
             <DecisionRecord />
@@ -196,9 +202,9 @@ export function StartPage() {
                 duties come with it, and a few uses are banned.
               </p>
               <p className="mt-4 max-w-[44ch] text-lg text-stone">
-                Countersign will show each system at the highest level that a reviewer has
-                confirmed, with the article behind it. Copper means that something is still open.
-                These systems are invented.
+                Countersign suggests a level from your answers, with the article behind it, and a
+                reviewer confirms it. Copper means that something is still open. These systems are
+                invented.
               </p>
             </div>
           </div>

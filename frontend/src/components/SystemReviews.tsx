@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   decidedReviews,
+  LEVEL,
   OUTCOME,
   type ReviewRow,
   reviewsOf,
@@ -54,6 +55,9 @@ export function SystemReviews({ system, busy }: { system: System; busy: boolean 
           at the new one.
         </p>
       )}
+      {decided?.decision?.level && (
+        <p className="mt-1 text-stone">EU AI Act: {LEVEL[decided.decision.level][0]}</p>
+      )}
       {decided && (
         <Link to={`/organisations/${id}/reviews/${decided.id}/decision`} className={linkButton}>
           Open the decision record
@@ -74,9 +78,14 @@ export function SystemReviews({ system, busy }: { system: System; busy: boolean 
         </ul>
       )}
       {found?.may_start && !busy && (
-        <button type="button" className={linkButton} disabled={starting} onClick={start}>
-          {starting ? "Starting…" : "Start a review"}
-        </button>
+        <>
+          <button type="button" className={linkButton} disabled={starting} onClick={start}>
+            {starting ? "Starting…" : "Start a review"}
+          </button>
+          {found.reviews.length > 0 && (
+            <p className="text-stone">It starts with what the last one said.</p>
+          )}
+        </>
       )}
     </section>
   );

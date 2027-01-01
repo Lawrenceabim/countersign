@@ -15,7 +15,7 @@ import {
 import { EditForm } from "./editing";
 import { Field, Select, TextArea } from "./form";
 
-type Props<T> = {
+export type Props<T> = {
   review: Review;
   /** Sends it, based on a revision. */
   send: (value: T, based_on: number) => Promise<Review>;
@@ -31,7 +31,7 @@ type Labels = Record<string, readonly [string, string]>;
  * nothing to do with this form: somebody added a risk while this person wrote an answer. Then it is
  * sent again. Only if the same words changed does the person see them and decide.
  */
-function useMerge<T extends Words>(
+export function useMerge<T extends Words>(
   { review, send, reload }: Pick<Props<T>, "review" | "send" | "reload">,
   pick: (review: Review) => T | undefined,
 ) {
@@ -57,7 +57,16 @@ function useMerge<T extends Words>(
   return { save, theirs };
 }
 
-function Theirs({ words, labels }: { words?: Words; labels: Labels }) {
+export function Theirs({
+  words,
+  labels,
+  say = (_, text) => text,
+}: {
+  words?: Words;
+  labels: Labels;
+  /** Turns a saved value into words. */
+  say?: (name: string, value: string) => string;
+}) {
   if (!words) return null;
   return (
     <section aria-label="Saved by somebody else" className="border border-stone/60 p-5">
@@ -69,7 +78,7 @@ function Theirs({ words, labels }: { words?: Words; labels: Labels }) {
           <div key={name}>
             <dt className="font-semibold">{labels[name]?.[0]}</dt>
             <dd className="mt-1 whitespace-pre-line break-words text-stone">
-              {name === "severity" ? SEVERITY[text as Severity][0] : text || "Nothing"}
+              {say(name, text) || "Nothing"}
             </dd>
           </div>
         ))}
@@ -145,7 +154,11 @@ export function RiskForm({ saved, ...props }: Props<Risk> & { saved?: SavedRisk 
     >
       {(error) => (
         <>
-          <Theirs words={theirs} labels={RISK_PARTS} />
+          <Theirs
+            words={theirs}
+            labels={RISK_PARTS}
+            say={(name, text) => (name === "severity" ? SEVERITY[text as Severity][0] : text)}
+          />
           <TextArea
             {...words("harm")}
             required
@@ -228,78 +241,6 @@ export function NoteForm({
           error={error?.fields.note}
           onChange={(event) => setNote(event.target.value)}
         />
-      )}
-    </EditForm>
-  );
-}
-
-const isoDay = (years: number, days = 0) => {
-  const date = new Date();
-  date.setFullYear(date.getFullYear() + years);
-  date.setDate(date.getDate() + days);
-  return [
-    date.getFullYear(),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-};
-
-/** An approval always ends. One year is only the suggestion. */
-export function ApproveForm({
-  review,
-  send,
-  onSaved,
-  onCancel,
-}: {
-  review: Review;
-  send: (body: { reason: string; valid_until: string }) => Promise<Review>;
-  onSaved: (review: Review) => void;
-  onCancel: () => void;
-}) {
-  const [reason, setReason] = useState("");
-  const [until, setUntil] = useState(() => isoDay(1));
-  const untreated = review.risks.filter((one) => !one.treatment).length;
-  return (
-    <EditForm
-      title={`Approve ${review.system_name}`}
-      button="Approve"
-      save={() => send({ reason, valid_until: until })}
-      onSaved={onSaved}
-      onCancel={onCancel}
-    >
-      {(error) => (
-        <>
-          {untreated > 0 && (
-            <p className="border-copper border-l-2 pl-4">
-              Nothing is done yet about {untreated} of {review.risks.length}{" "}
-              {review.risks.length === 1 ? "risk" : "risks"}. By approving, you accept that.
-            </p>
-          )}
-          <TextArea
-            label="Why it may be used"
-            hint="Say what convinced you. This stays in the decision record."
-            required
-            maxLength={2000}
-            rows={5}
-            value={reason}
-            error={error?.fields.reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-          <Field
-            label="Approved until"
-            type="date"
-            hint="Two years at most. After that day, somebody has to look again."
-            required
-            min={isoDay(0, 1)}
-            max={isoDay(2)}
-            value={until}
-            error={error?.fields.valid_until}
-            onChange={(event) => setUntil(event.target.value)}
-          />
-          <p className="text-stone">
-            This is final. A mistake can only be corrected with a new review.
-          </p>
-        </>
       )}
     </EditForm>
   );

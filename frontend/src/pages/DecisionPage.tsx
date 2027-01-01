@@ -5,8 +5,11 @@ import {
   ALL_QUESTIONS,
   type DecisionRecord,
   decisionRecord,
+  LEVEL,
+  levelWords,
   plainDay,
   QUESTIONS,
+  SAFEGUARD,
   SEVERITY,
   standing,
 } from "../api/reviews";
@@ -82,6 +85,23 @@ function Paper({ record: { basis, digest } }: { record: DecisionRecord }) {
         {basis.valid_until ? `Approved until ${plainDay(basis.valid_until)}.` : "Rejected."}
       </p>
       <p className="mt-3 whitespace-pre-line break-words text-lg leading-relaxed">{basis.reason}</p>
+      {!!basis.conditions?.length && (
+        <Part title="On these conditions">
+          <ol className="border-ink/25 border-t">
+            {basis.conditions.map((one) => (
+              <li
+                key={one.text + one.due}
+                className="break-inside-avoid border-ink/25 border-b py-2.5"
+              >
+                <p className="break-words font-semibold">{one.text}</p>
+                <p className="break-words">
+                  {one.person}, until {plainDay(one.due)}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </Part>
+      )}
       <div className="mt-9 grid gap-7 sm:grid-cols-2 print:grid-cols-2">
         <Signature name={basis.submitted_by}>
           Sent it for review, {at(basis.submitted_at)}
@@ -108,6 +128,34 @@ function Paper({ record: { basis, digest } }: { record: DecisionRecord }) {
       <Part title="Assessment">
         <Lines lines={ALL_QUESTIONS.map((one): Line => [QUESTIONS[one][0], assessment[one]])} />
       </Part>
+      {basis.classification && <ActPart found={basis.classification} />}
+      {!!assessment.safeguards?.length && (
+        <Part title="Safeguards">
+          <ul className="border-ink/25 border-t">
+            {assessment.safeguards.map((one) => (
+              <li key={one.id} className="break-inside-avoid border-ink/25 border-b py-3">
+                <p>
+                  <strong className="font-semibold">{one.name}:</strong>{" "}
+                  {one.status && SAFEGUARD[one.status].toLowerCase()}
+                </p>
+                <p className="whitespace-pre-line break-words">{one.note}</p>
+                {one.status === "in_place" && one.evidence.length === 0 && (
+                  <p className="text-[15px]">No evidence provided</p>
+                )}
+                {one.evidence.map(({ title, url }) => (
+                  <p key={title + url} className="break-words text-[15px]">
+                    Evidence: {title},{" "}
+                    <a href={url} rel="noreferrer" className="break-all underline">
+                      {url}
+                    </a>
+                  </p>
+                ))}
+                <p className="text-[15px]">Helps address: {one.helps.join("; ")}</p>
+              </li>
+            ))}
+          </ul>
+        </Part>
+      )}
       <Part title="Risks">
         <ol className="border-ink/25 border-t">
           {assessment.risks.map((risk, i) => (
@@ -128,12 +176,64 @@ function Paper({ record: { basis, digest } }: { record: DecisionRecord }) {
       </Part>
       <Part title="About this record">
         <p>
-          It shows everything as it was at the moment of the decision, and can’t be changed. The
-          level of the system under the EU AI Act wasn’t part of this decision.
+          It shows everything as it was at the moment of the decision, and can’t be changed.
+          {!basis.classification &&
+            " Nobody had confirmed the level of the system under the EU AI Act."}
         </p>
         <p className="mt-3 break-all text-[15px]">Fingerprint (SHA-256): {digest}</p>
       </Part>
     </article>
+  );
+}
+
+function ActPart({ found }: { found: NonNullable<DecisionRecord["basis"]["classification"]> }) {
+  const { confirmed } = found;
+  return (
+    <Part title="EU AI Act">
+      {confirmed && (
+        <>
+          <p className="text-lg">
+            {LEVEL[confirmed.level][0]}, confirmed by {confirmed.by} on {at(confirmed.at)}.
+          </p>
+          {confirmed.level !== found.level && (
+            <p>Countersign had suggested: {levelWords(found.level)[0]}.</p>
+          )}
+          {confirmed.reason && (
+            <p className="mt-2 whitespace-pre-line break-words">{confirmed.reason}</p>
+          )}
+        </>
+      )}
+      <div className="mt-4">
+        <Lines wide lines={found.answers.map(({ question, answer }): Line => [question, answer])} />
+      </div>
+      {found.duties.length > 0 && (
+        <>
+          <p className="mt-6 mb-2 break-after-avoid font-semibold">What it asks of the user</p>
+          <ul className="border-ink/25 border-t">
+            {found.duties.map((duty) => (
+              <li
+                key={duty.article + duty.text}
+                className="break-inside-avoid border-ink/25 border-b py-2.5"
+              >
+                {duty.text}{" "}
+                <span className="text-[15px]">
+                  {duty.article}, from {plainDay(duty.since)}.
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {found.notes.map((note) => (
+        <p key={note} className="mt-3">
+          {note}
+        </p>
+      ))}
+      <p className="mt-3 text-[15px]">
+        From the text of the law as of {plainDay(found.text_of)}, in our own words. This is not
+        legal advice.
+      </p>
+    </Part>
   );
 }
 
@@ -157,13 +257,17 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 type Line = [name: string, value: string | null];
 
-function Lines({ lines }: { lines: Line[] }) {
+/** `wide` is for questions, which are longer than their answers. */
+function Lines({ lines, wide }: { lines: Line[]; wide?: boolean }) {
+  const columns = wide
+    ? "sm:grid-cols-[1.3fr_1fr] print:grid-cols-[1.3fr_1fr]"
+    : "sm:grid-cols-[11rem_1fr] print:grid-cols-[11rem_1fr]";
   return (
     <dl className="border-ink/25 border-t">
       {lines.map(([name, value]) => (
         <div
           key={name}
-          className="grid break-inside-avoid gap-x-5 border-ink/25 border-b py-2.5 sm:grid-cols-[11rem_1fr] print:grid-cols-[11rem_1fr]"
+          className={`grid break-inside-avoid gap-x-5 border-ink/25 border-b py-2.5 ${columns}`}
         >
           <dt className="font-semibold">{name}</dt>
           <dd className="whitespace-pre-line break-words">{value || "Not recorded"}</dd>

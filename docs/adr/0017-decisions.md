@@ -29,4 +29,4 @@ Months after an approval, somebody asks why a system was allowed. By then the ve
 - **The record says that the EU AI Act level wasn't part of the decision.** When classification comes, the basis gets a new `format`.
 - **A reviewer who is also an approver could edit an assessment and then approve it.** The plan allows it, and the audit log shows it.
 - **Dates end at midnight UTC.** Organisations have no time zone of their own yet.
-- **There are no conditions yet.** They come with safeguards, because a condition needs an owner and a date. Until then, an approver asks for changes.
+- **There are no conditions yet.** They come with safeguards, because a condition needs an owner and a date. Until then, an approver asks for changes. (Both are there now: see [ADR 0018](0018-eu-ai-act-level.md) and [ADR 0019](0019-safeguards-and-conditions.md).)
