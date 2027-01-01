@@ -1,10 +1,11 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useMatch, useParams } from "react-router";
-import type { User } from "../api/account";
+import { signOut, type User } from "../api/account";
 import { asApiError } from "../api/client";
 import { myOrganisations, type Organisation } from "../api/organisations";
 import { AccountMenu } from "./AccountMenu";
 import { Copyright } from "./Copyright";
+import { linkButton } from "./form";
 import { Logo } from "./Logo";
 import { PageHeading } from "./PageHeading";
 import { LoadFailed, SessionGate } from "./SessionGate";
@@ -105,6 +106,21 @@ function Frame({ user, end }: { user: User; end: () => void }) {
           />
         </div>
       </header>
+      {user.is_demo && (
+        <aside
+          aria-label="Demo"
+          className="gutter flex flex-wrap items-center justify-between gap-x-8 border-walnut border-b bg-walnut/40 py-2 print:hidden"
+        >
+          <p>This is a demo. Everything in it is invented, and you can’t change anything.</p>
+          <button
+            type="button"
+            className={linkButton}
+            onClick={() => signOut().then(() => location.assign("/"), fail)}
+          >
+            Leave the demo
+          </button>
+        </aside>
+      )}
       <main
         id="content"
         tabIndex={-1}

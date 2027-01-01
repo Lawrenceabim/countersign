@@ -1,22 +1,27 @@
 """The audit log: complete, readable only by those who may, and impossible to rewrite."""
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 from django.db import ProgrammingError, connection, transaction
 from django.test import Client
+from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.audit import services
 from apps.audit.models import AuditEvent
+from apps.audit.search import WORDS, Kind
 from apps.audit.services import Event, record
+from apps.registry.services import describe_system, register_system
 from apps.tenancy.context import act_for_organisation
 from apps.tenancy.models import Invitation, Membership, Organisation
 from apps.tenancy.permissions import Role
 from apps.tenancy.services import create_organisation
 
 from .conftest import as_server
+from .test_registry import TEXTS, body, make
 from .test_tenancy import PASSWORD, client_of, join, person, send
 
 pytestmark = pytest.mark.django_db
@@ -250,6 +255,96 @@ def test_paging_shows_every_event_once(
 
     for wrong in ("nonsense", uuid4()):
         assert client.get(f"/api/v1/{path}?before={wrong}").status_code == 400
+
+
+# --- searching
+
+
+@pytest.fixture
+def busy(org: Organisation, admin: Membership) -> Membership:
+    """An organisation with a few entries. Gives back an auditor."""
+    olga = join(org, "Olga", Role.CONTRIBUTOR)
+    system = make(olga, olga)
+    describe_system(
+        olga, system.pk, based_on=1, reason="", **{**TEXTS, "data_used": "Names and photos"}
+    )
+    register_system(olga, **body(name="Chat 100%", owner_id=olga.pk))
+    ben = join(org, "Ben", Role.REVIEWER)
+    path = f"organisations/{org.pk}/members/{ben.pk}"
+    send(client_of(admin), "patch", path, {"roles": ["approver"]})
+    return join(org, "Odd", Role.AUDITOR)
+
+
+def find(reader: Membership, **query: Any) -> Any:
+    address = f"/api/v1/organisations/{reader.organisation_id}/audit-events"
+    return client_of(reader).get(address, query)
+
+
+@pytest.mark.parametrize(
+    ("q", "events"),
+    [
+        ("cv", ["system.described", "system.registered"]),
+        ("CV registered", ["system.registered"]),
+        ("  olga   chat ", ["system.registered"]),
+        ("ben approver", ["member.roles_changed"]),
+        ("ben@example.com", ["member.roles_changed"]),
+        ("changed data", ["system.described"]),
+        ("created organisation", ["organisation.created"]),
+        ("100%", ["system.registered"]),
+        ("%", ["system.registered"]),
+        ("nothing-like-this", []),
+        # The name of a field isn't something that people see.
+        ("parts", []),
+        ("'; drop table users", []),
+    ],
+)
+def test_searching_finds_the_words_of_the_page(busy: Membership, q: str, events: list[str]) -> None:
+    answer = find(busy, q=q)
+    assert answer.status_code == 200
+    assert [event["event"] for event in answer.json()["events"]] == events
+
+
+def test_filters(busy: Membership) -> None:
+    def names(**query: Any) -> set[str]:
+        return {event["event"] for event in find(busy, **query).json()["events"]}
+
+    assert names(kind="system") == {"system.registered", "system.described"}
+    assert names(kind="member", q="ben") == {"member.roles_changed"}
+    now = timezone.now()
+    hour = timedelta(hours=1)
+    assert names(since=(now + hour).isoformat()) == set()
+    assert names(until=(now - hour).isoformat()) == set()
+    assert len(names(since=(now - hour).isoformat(), until=(now + hour).isoformat())) > 3
+    for wrong in ({"kind": "secret"}, {"since": "soon"}, {"q": "x" * 101}, {"q": "a " * 9}):
+        assert find(busy, **wrong).status_code == 400, wrong
+
+
+def test_a_search_looks_past_the_first_page(
+    busy: Membership, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("apps.audit.views.PAGE", 2)
+    (only,) = find(busy, q="created organisation").json()["events"]
+    assert only["changes"] == {"name": [None, "Northwind"]}
+    first = find(busy, kind="system").json()
+    assert (len(first["events"]), first["has_older"]) == (2, True)
+    second = find(busy, kind="system", before=first["events"][-1]["id"]).json()
+    assert (len(second["events"]), second["has_older"]) == (1, False)
+
+
+def test_a_search_never_leaves_the_organisation_or_widens_the_right(busy: Membership) -> None:
+    eve = person("Eve")
+    other = create_organisation("Contoso", eve)
+    stranger = Membership.objects.get(organisation=other)
+    assert find(stranger, q="olga").json()["events"] == []
+    address = f"/api/v1/organisations/{busy.organisation_id}/audit-events?q=olga"
+    assert client_of(eve).get(address).status_code == 404
+    olga = Membership.objects.get(user__name="Olga")
+    assert find(olga, q="olga").status_code == 403
+
+
+def test_every_event_has_its_words() -> None:
+    assert set(WORDS) == set(Event)
+    assert {event.value.split(".")[0] for event in Event} == set(Kind.values)
 
 
 def test_an_event_name_is_never_changed() -> None:

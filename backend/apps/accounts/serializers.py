@@ -9,7 +9,8 @@ LONGEST_PASSWORD = 128
 class UserSerializer(serializers.ModelSerializer[User]):
     class Meta:
         model = User
-        fields = ("id", "email", "name")
+        fields = ("id", "email", "name", "is_demo")
+        read_only_fields = fields
 
 
 class SessionSerializer(serializers.Serializer[None]):

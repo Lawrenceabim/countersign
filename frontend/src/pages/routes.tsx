@@ -3,6 +3,7 @@ import { OrganisationLayout, SignedInLayout } from "../components/Layout";
 import { AccountPage } from "./AccountPage";
 import { AuditLogPage } from "./AuditLogPage";
 import { DecisionPage } from "./DecisionPage";
+import { DemoPage } from "./DemoPage";
 import { InvitationPage } from "./InvitationPage";
 import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
@@ -20,6 +21,7 @@ export function Pages() {
   return (
     <Routes>
       <Route index element={<StartPage />} />
+      <Route path="demo" element={<DemoPage />} />
       <Route path="invitation" element={<InvitationPage />} />
       <Route element={<SignedInLayout />}>
         <Route path="account" element={<AccountPage />} />

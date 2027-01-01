@@ -140,3 +140,59 @@ describe("AuditLogPage", () => {
     expect(screen.queryByRole("link", { name: "Audit log" })).toBeNull();
   });
 });
+
+describe("searching", () => {
+  const asked = (fetch: ReturnType<typeof api>) =>
+    fetch.mock.calls
+      .map(([address]) => new URL(String(address), "http://x"))
+      .filter((url) => url.pathname.endsWith("/audit-events"))
+      .map((url) => Object.fromEntries(url.searchParams));
+
+  it("asks the API with the words, the kind and whole days", async () => {
+    const page = { events: [event({ id: "e9" })], has_older: true };
+    const fetch = api({
+      ...signedIn("view", "read_audit_log"),
+      "GET organisations/o1/audit-events": [200, page],
+    });
+    show("/organisations/o1/audit-log");
+    fireEvent.change(await screen.findByRole("searchbox", { name: "Search" }), {
+      target: { value: " approved chat " },
+    });
+    fireEvent.change(screen.getByLabelText("About"), { target: { value: "review" } });
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2027-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2027-01-01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByText("The newest 1 entries that match");
+    await expectAccessible();
+    const midnight = new Date("2027-01-01T00:00");
+    const next = new Date("2027-01-02T00:00");
+    const search = {
+      q: "approved chat",
+      kind: "review",
+      since: midnight.toISOString(),
+      until: next.toISOString(),
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Show older entries" }));
+    await vi.waitFor(() => expect(asked(fetch)).toHaveLength(3));
+    expect(asked(fetch)).toEqual([{}, search, { ...search, before: "e9" }]);
+  });
+
+  it("says so when nothing matches, and starts again", async () => {
+    const answers: Record<string, Answer> = {
+      ...signedIn("view", "read_audit_log"),
+      "GET organisations/o1/audit-events": [200, { events: [], has_older: false }],
+    };
+    api(answers);
+    show("/organisations/o1/audit-log");
+    const box = await screen.findByRole("searchbox", { name: "Search" });
+    fireEvent.change(box, { target: { value: "zebra" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByText(/No entry matches/);
+    answers["GET organisations/o1/audit-events"] = [200, { events: [event({})], has_older: false }];
+    api(answers);
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    await screen.findByText("signed in");
+    expect(box).toHaveProperty("value", "");
+    expect(screen.queryByText(/match/)).toBeNull();
+  });
+});

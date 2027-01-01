@@ -127,6 +127,7 @@ function MemberRow({
 }) {
   const [open, setOpen] = useState<"roles" | "remove">();
   const [roles, setRoles] = useState(member.roles);
+  const { user } = useSignedIn();
   const verb = member.is_you ? "Leave" : "Remove";
 
   return (
@@ -154,7 +155,7 @@ function MemberRow({
               Change roles <span className="sr-only">of {member.name}</span>
             </button>
           )}
-          {(manages || member.is_you) && (
+          {(manages || (member.is_you && !user.is_demo)) && (
             <button
               type="button"
               className={linkButton}

@@ -20,6 +20,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Look around in an invented organisation, without an account. */
+        post: operations["demo_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -97,6 +114,7 @@ export interface paths {
         /**
          * @description Newest first. `before` is the last event that the reader already has.
          *
+         *     With search words or filters, it looks at the whole log and not only at one page.
          *     New events arrive at the front all the time, so page numbers would repeat some of them.
          */
         get: operations["organisations_audit_events_retrieve"];
@@ -1145,8 +1163,9 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             /** Format: email */
-            email: string;
-            name: string;
+            readonly email: string;
+            readonly name: string;
+            readonly is_demo: boolean;
         };
         Version: {
             readonly number: number;
@@ -1223,6 +1242,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    demo_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedIn"];
+                };
             };
             /** @description An error */
             default: {
@@ -1367,6 +1414,12 @@ export interface operations {
         parameters: {
             query?: {
                 before?: string;
+                kind?: "system" | "review" | "member" | "invitation" | "account" | "organisation";
+                q?: string;
+                /** @description From this moment on. */
+                since?: string;
+                /** @description Before this moment. */
+                until?: string;
             };
             header?: never;
             path: {
