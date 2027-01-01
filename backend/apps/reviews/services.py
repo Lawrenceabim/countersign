@@ -317,18 +317,42 @@ def set_safeguard(
     evidence: list[dict[str, str]],
 ) -> None:
     review = _begin(actor, review_id, Move.EDIT, based_on)
-    before = review.safeguards.get(control)
-    after = {"status": status, "note": note, "evidence": evidence}
-    if after == before:
+    _write_safeguards(actor, review, {control: _known(status, note, evidence)})
+
+
+@transaction.atomic
+def set_safeguards(
+    actor: Membership, review_id: UUID, *, based_on: int, safeguards: list[dict[str, str]]
+) -> None:
+    """Several at once, all or none. The evidence isn't part of this, so it stays as it is."""
+    review = _begin(actor, review_id, Move.EDIT, based_on)
+    new = {}
+    for one in safeguards:
+        before = review.safeguards.get(one["control"])
+        evidence = before["evidence"] if before else []
+        new[one["control"]] = _known(one["status"], one["note"], evidence)
+    _write_safeguards(actor, review, new)
+
+
+def _known(status: str, note: str, evidence: list[dict[str, str]]) -> dict[str, Any]:
+    return {"status": status, "note": note, "evidence": evidence}
+
+
+def _write_safeguards(actor: Membership, review: Review, new: dict[str, dict[str, Any]]) -> None:
+    """Each one gets its own entry in the audit log, also if somebody saved several together."""
+    before = review.safeguards
+    changed = {control: after for control, after in new.items() if before.get(control) != after}
+    if not changed:
         return
-    _save(review, safeguards={**review.safeguards, control: after})
-    _record(
-        Event.REVIEW_SAFEGUARD_SET,
-        actor,
-        review,
-        control=(None, controls.BY_ID[control].name),
-        status=(before and before["status"], status),
-    )
+    _save(review, safeguards={**before, **changed})
+    for control, after in changed.items():
+        _record(
+            Event.REVIEW_SAFEGUARD_SET,
+            actor,
+            review,
+            control=(None, controls.BY_ID[control].name),
+            status=(before[control]["status"] if control in before else None, after["status"]),
+        )
 
 
 @transaction.atomic

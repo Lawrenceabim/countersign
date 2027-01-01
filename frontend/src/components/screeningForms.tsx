@@ -114,7 +114,7 @@ function Choice({
   const note = `${question.id}-note`;
   const alone = many ? ["none", "unknown"] : ["yes", "no", "unknown"];
   const line = "flex min-h-11 cursor-pointer items-start gap-3 py-2";
-  const box = "mt-1 size-5 shrink-0 accent-bone";
+  const box = "choice";
   return (
     <fieldset aria-describedby={note} className="border-walnut border-t pt-5">
       <legend className="float-left mb-1 w-full font-semibold">{question.text}</legend>

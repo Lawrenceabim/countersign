@@ -112,10 +112,11 @@ it("records a safeguard with its evidence", async () => {
     [`PUT ${ONE}/safeguards`]: [200, { ...REVIEW, missing: [] }],
   });
   show(PAGE);
-  await screen.findByText("1 of 2 safeguards");
+  await screen.findByText("1 safeguard still to fill in");
   expect(screen.getByRole("link", { name: "Plan" })).toHaveProperty("href", PLAN.url);
   await expectAccessible();
-  press("Fill in: About logs");
+  press("1 safeguard still to fill in");
+  screen.getByRole("form", { name: "About logs" });
   type("Status", "not_needed");
   expect(screen.getByLabelText("Why it isn’t needed")).toHaveProperty("required", true);
   type("Status", "in_place");
@@ -134,6 +135,60 @@ it("records a safeguard with its evidence", async () => {
       status: "in_place",
       note: "",
       evidence: [{ title: "Log policy", url: "https://example.com/logs" }],
+    },
+  ]);
+});
+
+it("fills in the empty safeguards on one page, each with its own answer", async () => {
+  const empty = ["logs", "fairness", "vendor"].map((id) => safeguard(id));
+  const before = { ...REVIEW, safeguards: [...empty, ...REVIEW.safeguards.slice(1)] };
+  const answers: Record<string, Answer> = {
+    ...signedIn,
+    [`GET ${ONE}`]: [200, before],
+    [`PATCH ${ONE}/safeguards`]: [409, { code: "outdated", detail: "Old." }],
+  };
+  const fetch = api(answers);
+  show(PAGE);
+  await screen.findByText("1 of 4 filled in");
+  screen.getByRole("button", { name: "Fill in 3 on one page" });
+  press("3 safeguards still to fill in");
+  // The one that is filled in isn't asked again, and nothing is chosen beforehand.
+  expect(screen.getAllByRole("group")).toHaveLength(3);
+  expect(screen.queryAllByRole("radio", { checked: true })).toEqual([]);
+  press("Save");
+  await screen.findByText("Choose a status for at least one safeguard.");
+  const choose = (name: string, status: string) =>
+    fireEvent.click(
+      within(screen.getByRole("group", { name })).getByRole("radio", { name: status }),
+    );
+  choose("About logs", "In place");
+  choose("About vendor", "Not needed");
+  expect(screen.getByLabelText("Why it isn’t needed")).toHaveProperty("required", true);
+  type("Why it isn’t needed", "We built it.");
+  screen.getByText("2 of 3 chosen");
+  await expectAccessible();
+
+  // Somebody else filled in one of them at the same time.
+  const theirs = before.safeguards.map((one) =>
+    one.id === "vendor" ? { ...one, status: "planned" as const, note: "Ask for the report." } : one,
+  );
+  const now = { ...before, revision: 4, safeguards: theirs };
+  const second = api({ ...answers, [`GET ${ONE}`]: [200, now] });
+  press("Save");
+  const shown = within(await screen.findByRole("region", { name: "Saved by somebody else" }));
+  shown.getByText(/Ask for the report/);
+  expect(bodies(fetch, "PATCH")).toEqual([]);
+  const third = api({ ...answers, [`PATCH ${ONE}/safeguards`]: [200, now] });
+  press("Save");
+  await screen.findByText("Saved the safeguards.");
+  expect(bodies(second, "PATCH")).toHaveLength(1);
+  expect(bodies(third, "PATCH")).toEqual([
+    {
+      based_on: 4,
+      safeguards: [
+        { control: "logs", status: "in_place", note: "" },
+        { control: "vendor", status: "not_needed", note: "We built it." },
+      ],
     },
   ]);
 });

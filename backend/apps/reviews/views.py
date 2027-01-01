@@ -35,6 +35,7 @@ from .serializers import (
     ReviewSerializer,
     ScreeningSerializer,
     SetSafeguardSerializer,
+    SetSafeguardsSerializer,
     SubmitSerializer,
     WithdrawSerializer,
     WriteRiskSerializer,
@@ -50,6 +51,7 @@ from .services import (
     remove_risk,
     return_review,
     set_safeguard,
+    set_safeguards,
     start_review,
     submit_review,
     withdraw_review,
@@ -180,12 +182,17 @@ class ClassificationView(ReviewsBase):
 
 
 class SafeguardsView(ReviewsBase):
-    actions: ClassVar[dict[str, Action]] = {"PUT": Action.VIEW}
+    actions: ClassVar[dict[str, Action]] = {"PUT": Action.VIEW, "PATCH": Action.VIEW}
 
     @extend_schema(request=SetSafeguardSerializer, responses=ReviewSerializer)
     def put(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
         """Says what is known about one safeguard."""
         return self.change(set_safeguard, SetSafeguardSerializer(data=request.data), review_id)
+
+    @extend_schema(request=SetSafeguardsSerializer, responses=ReviewSerializer)
+    def patch(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
+        """Says how several safeguards stand. Their evidence stays as it is."""
+        return self.change(set_safeguards, SetSafeguardsSerializer(data=request.data), review_id)
 
 
 class ConditionsView(ReviewsBase):

@@ -135,6 +135,55 @@ def test_what_is_refused(desk: Desk, wrong: dict[str, Any]) -> None:
     assert (answer.status_code, answer.json()["code"]) == (400, "invalid")
 
 
+def several(desk: Desk, *known: tuple[str, str, str]) -> Any:
+    words = [{"control": one, "status": status, "note": note} for one, status, note in known]
+    return desk.do("patch", "safeguards", safeguards=words)
+
+
+def test_several_safeguards_at_once(desk: Desk) -> None:
+    desk.do("put", "screening", answers=SCREENING)
+    put(desk, "logs", status="planned", evidence=[PROOF])
+    before = desk.seen["revision"]
+    answer = several(desk, ("logs", "in_place", ""), ("oversight", "missing", "Nobody is trained."))
+    assert answer.status_code == 200
+    assert desk.seen["revision"] == before + 1
+    found = {one["id"]: one for one in desk.seen["safeguards"]}
+    assert (found["logs"]["status"], found["logs"]["evidence"]) == ("in_place", [PROOF])
+    assert (found["oversight"]["status"], found["oversight"]["evidence"]) == ("missing", [])
+    assert found["inputs"]["status"] is None
+    # One entry for each, and none for what stays the same.
+    several(desk, ("logs", "in_place", ""), ("inputs", "in_place", ""))
+    events = AuditEvent.objects.filter(event="review.safeguard_set")
+    logged = [(one.changes["control"][1], *one.changes["status"]) for one in events]
+    assert sorted(logged, key=str) == [
+        ("Its logs are kept", "planned", "in_place"),
+        ("Its logs are kept", None, "planned"),
+        ("The input data fits the purpose", None, "in_place"),
+        ("Trained people oversee it", None, "missing"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        [],
+        [("magic", "in_place", "")],
+        [("logs", "in_place", ""), ("logs", "missing", "")],
+        [("logs", "in_place", ""), ("oversight", "not_needed", " ")],
+    ],
+)
+def test_several_are_saved_together_or_not_at_all(
+    desk: Desk, wrong: list[tuple[str, str, str]]
+) -> None:
+    answer = several(desk, *wrong)
+    assert (answer.status_code, answer.json()["code"]) == (400, "invalid")
+    assert Review.objects.get().safeguards == {}
+
+
+def test_an_approver_does_not_fill_in_several(desk: Desk, paul: Desk) -> None:
+    assert several(paul, ("logs", "in_place", "")).status_code == 403
+
+
 def test_nothing_is_sent_while_a_safeguard_is_empty(desk: Desk) -> None:
     desk.write()
     known = Review.objects.get().safeguards

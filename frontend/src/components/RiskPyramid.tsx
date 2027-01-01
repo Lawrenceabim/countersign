@@ -1,6 +1,6 @@
 type Tier = { name: string; systems: { name: string; open?: boolean }[]; look: string };
 
-/** Sample data. The real pyramid is filled from confirmed classifications in phase 3. */
+/** Invented systems, for the start page. LevelStack shows the level of a real one. */
 const TIERS: Tier[] = [
   { name: "Prohibited", systems: [{ name: "Reading staff emotions" }], look: "bg-bone text-ink" },
   {

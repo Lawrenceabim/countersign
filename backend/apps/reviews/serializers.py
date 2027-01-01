@@ -503,16 +503,32 @@ class ClassifySerializer(BasedOnSerializer):
     reason = serializers.CharField(max_length=2000, allow_blank=True)
 
 
-class SetSafeguardSerializer(BasedOnSerializer):
+class SafeguardAnswerSerializer(serializers.Serializer[None]):
     control = serializers.ChoiceField(choices=[(one.id, one.name) for one in controls.CONTROLS])
     status = serializers.ChoiceField(choices=STATUSES)
     note = serializers.CharField(max_length=2000, allow_blank=True)
-    evidence = EvidenceSerializer(many=True, max_length=10)  # type: ignore[call-arg]
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         if attrs["status"] == Status.NOT_NEEDED and not attrs["note"]:
             raise serializers.ValidationError({"note": ["Say why it isn't needed."]})
         return attrs
+
+
+class SetSafeguardSerializer(SafeguardAnswerSerializer, BasedOnSerializer):
+    evidence = EvidenceSerializer(many=True, max_length=10)  # type: ignore[call-arg]
+
+
+class SetSafeguardsSerializer(BasedOnSerializer):
+    """Several at once. Each one is named, because there is no status for all of them."""
+
+    safeguards = SafeguardAnswerSerializer(  # type: ignore[call-arg]
+        many=True, allow_empty=False, max_length=len(controls.CONTROLS)
+    )
+
+    def validate_safeguards(self, value: list[dict[str, str]]) -> list[dict[str, str]]:
+        if len({one["control"] for one in value}) < len(value):
+            raise serializers.ValidationError("Name each safeguard only once.")
+        return value
 
 
 class WriteConditionSerializer(serializers.Serializer[None]):

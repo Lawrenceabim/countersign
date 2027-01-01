@@ -412,7 +412,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Says how several safeguards stand. Their evidence stays as it is. */
+        patch: operations["organisations_reviews_safeguards_partial_update"];
         trace?: never;
     };
     "/api/v1/organisations/{organisation_id}/reviews/{review_id}/screening": {
@@ -1056,6 +1057,11 @@ export interface components {
             note: string;
             evidence: components["schemas"]["Evidence"][];
         };
+        SafeguardAnswer: {
+            control: components["schemas"]["ControlEnum"];
+            status: components["schemas"]["SafeguardStatus"];
+            note: string;
+        };
         /** @enum {string} */
         SafeguardStatus: "in_place" | "planned" | "missing" | "not_needed";
         /** @description `based_on` is the revision that was on the person's screen. */
@@ -1087,11 +1093,16 @@ export interface components {
         };
         /** @description `based_on` is the revision that was on the person's screen. */
         SetSafeguard: {
-            based_on: number;
             control: components["schemas"]["ControlEnum"];
             status: components["schemas"]["SafeguardStatus"];
             note: string;
+            based_on: number;
             evidence: components["schemas"]["Evidence"][];
+        };
+        /** @description Several at once. Each one is named, because there is no status for all of them. */
+        SetSafeguards: {
+            based_on: number;
+            safeguards: components["schemas"]["SafeguardAnswer"][];
         };
         /** @enum {string} */
         Severity: "minor" | "serious" | "severe";
@@ -2052,6 +2063,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetSafeguard"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_safeguards_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSafeguards"];
             };
         };
         responses: {

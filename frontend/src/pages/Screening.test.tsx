@@ -189,6 +189,37 @@ describe("the questions", () => {
   });
 });
 
+describe("the stack of levels", () => {
+  const marked = () =>
+    within(screen.getByRole("list", { name: /Levels of the EU AI Act/ }))
+      .getAllByRole("listitem")
+      .filter((one) => one.getAttribute("aria-current"))
+      .map((one) => one.textContent);
+
+  it.each([
+    ["the suggested level", FOUND, ["High risk: this system"]],
+    [
+      "the confirmed level, if there is one",
+      {
+        ...FOUND,
+        confirmed: {
+          level: "minimal" as const,
+          reason: "x",
+          by: "Ada",
+          at: "2027-01-01T11:00:00Z",
+        },
+      },
+      ["No special duties: this system"],
+    ],
+    ["nothing while it isn't clear", { ...FOUND, level: "unclear" as const }, []],
+  ])("marks %s", async (_, classification, expected) => {
+    api({ ...signedIn, [`GET ${ONE}`]: [200, { ...IN_REVIEW, classification }] });
+    show(PAGE);
+    await screen.findByRole("heading", { name: "EU AI Act" });
+    expect(marked()).toEqual(expected);
+  });
+});
+
 describe("the reviewer's answer", () => {
   it("confirms the suggestion, and shows why and what follows", async () => {
     const confirmed = { level: "high" as const, reason: "", by: "Ada", at: "2027-01-01T11:00:00Z" };
