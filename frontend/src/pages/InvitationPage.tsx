@@ -11,7 +11,7 @@ import { Field, FormMessage, primaryButton, quietButton } from "../components/fo
 import { Door, LoadFailed, SignInForm } from "../components/SessionGate";
 
 const open = (organisation: string) =>
-  window.location.assign(`/organisations/${organisation}/systems`);
+  window.location.assign(`/organisations/${organisation}/overview`);
 
 /** Where an invitation link leads. The token is in the address after the #. */
 export function InvitationPage({

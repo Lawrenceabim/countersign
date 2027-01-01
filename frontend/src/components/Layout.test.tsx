@@ -24,6 +24,8 @@ const signedIn = (...organisations: unknown[]): Record<string, Answer> => ({
   "GET organisations": [200, organisations],
   "GET organisations/o1/systems": [200, []],
   "GET organisations/o2/systems": [200, []],
+  "GET organisations/o1/reviews": [200, []],
+  "GET organisations/o2/reviews": [200, []],
   "GET organisations/o1/members": [200, [member("Nora")]],
   "GET organisations/o2/members": [200, [member("Carl")]],
   "GET organisations/o1/audit-events": [200, { events: [], has_older: false }],
@@ -76,6 +78,7 @@ describe("the pages of an organisation", () => {
     show("/organisations/o2");
     const pages = within(await screen.findByRole("navigation", { name: "Contoso" }));
     expect(pages.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Overview",
       "AI systems",
       "Reviews",
       "Members",

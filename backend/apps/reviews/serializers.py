@@ -1,14 +1,24 @@
 from typing import Any
 
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.registry.models import SystemVersion
+from apps.registry.models import DESCRIPTION, Stage, SystemVersion
 from apps.registry.serializers import OwnerSerializer, VersionSerializer
 from apps.tenancy.models import Membership
 
-from .models import ANSWERS, WRITING, Review, Risk, Severity, Step
-from .services import Move, latest_version, missing, moves
+from .models import ANSWERS, WRITING, Decision, Outcome, Review, Risk, Severity, Step
+from .services import (
+    LONGEST_APPROVAL,
+    Move,
+    Standing,
+    digest,
+    latest_version,
+    missing,
+    moves,
+    standing,
+)
 
 RISK = ("harm", "who", "severity", "treatment")
 
@@ -53,12 +63,76 @@ class StepSerializer(MoveSerializer):
         fields = (*MoveSerializer.Meta.fields, "number", "version", "note", "content")  # type: ignore[assignment]
 
 
+class DecisionSerializer(serializers.ModelSerializer[Decision]):
+    """The result of a review, and what it is worth today."""
+
+    version = serializers.IntegerField(source="submission.version.number")
+    standing = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Decision
+        fields = ("outcome", "valid_until", "version", "standing")
+        read_only_fields = fields
+
+    @extend_schema_field(serializers.ChoiceField(choices=[(s.value, s.value) for s in Standing]))
+    def get_standing(self, decision: Decision) -> str:
+        return standing(decision, latest_version(decision.review.system).number).value
+
+
+class BasisSystemSerializer(serializers.Serializer[None]):
+    name = serializers.CharField()
+    stage = serializers.ChoiceField(choices=Stage.choices)
+    in_use_since = serializers.DateField(allow_null=True)
+    owner = serializers.CharField(allow_null=True)
+
+
+class BasisDescriptionSerializer(VersionSerializer):
+    class Meta(VersionSerializer.Meta):
+        fields = ("number", "created_at", "created_by", *DESCRIPTION)  # type: ignore[assignment]
+        read_only_fields = fields  # type: ignore[assignment]
+
+
+class BasisSerializer(serializers.Serializer[None]):
+    """What `decide_review` froze. Only for the description of the API."""
+
+    format = serializers.IntegerField()
+    organisation = serializers.CharField()
+    system = BasisSystemSerializer()
+    description = BasisDescriptionSerializer()
+    assessment = SentSerializer()
+    submitted_by = serializers.CharField()
+    submitted_at = serializers.DateTimeField()
+    outcome = serializers.ChoiceField(choices=Outcome.choices)
+    reason = serializers.CharField()
+    valid_until = serializers.DateField(allow_null=True)
+    decided_by = serializers.CharField()
+    decided_at = serializers.DateTimeField()
+
+
+class RecordSerializer(DecisionSerializer):
+    basis = serializers.SerializerMethodField()
+    intact = serializers.SerializerMethodField()
+
+    class Meta(DecisionSerializer.Meta):
+        fields = (*DecisionSerializer.Meta.fields, "basis", "digest", "intact")  # type: ignore[assignment]
+        read_only_fields = fields  # type: ignore[assignment]
+
+    @extend_schema_field(BasisSerializer)
+    def get_basis(self, decision: Decision) -> Any:
+        return decision.basis
+
+    def get_intact(self, decision: Decision) -> bool:
+        """Whether the record still has the fingerprint that it got when it was made."""
+        return digest(decision.basis) == decision.digest
+
+
 class ReviewRowSerializer(serializers.ModelSerializer[Review]):
     """A review in a list."""
 
     system_name = serializers.CharField(source="system.name")
     started_by = serializers.CharField(source="started_by.name")
     last_step = serializers.SerializerMethodField()
+    decision = serializers.SerializerMethodField()
 
     class Meta:
         model = Review
@@ -70,6 +144,7 @@ class ReviewRowSerializer(serializers.ModelSerializer[Review]):
             "created_at",
             "started_by",
             "last_step",
+            "decision",
         )
         read_only_fields = fields
 
@@ -79,10 +154,19 @@ class ReviewRowSerializer(serializers.ModelSerializer[Review]):
         steps = list(review.steps.all())
         return MoveSerializer(steps[-1]).data if steps else None
 
+    @extend_schema_field(DecisionSerializer(allow_null=True))
+    def get_decision(self, review: Review) -> Any:
+        return _decision(review)
+
 
 class ReviewListSerializer(serializers.Serializer[Any]):
     reviews = ReviewRowSerializer(many=True)
     may_start = serializers.BooleanField()
+
+
+def _decision(review: Review) -> Any:
+    found = getattr(review, "decision", None)
+    return found and DecisionSerializer(found).data
 
 
 class ReviewSerializer(serializers.ModelSerializer[Review]):
@@ -93,6 +177,7 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
     latest_version = serializers.SerializerMethodField()
     risks = serializers.SerializerMethodField()
     steps = serializers.SerializerMethodField()
+    decision = serializers.SerializerMethodField()
     missing = serializers.SerializerMethodField()
     moves = serializers.SerializerMethodField()
 
@@ -112,6 +197,7 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
             *ANSWERS,
             "risks",
             "steps",
+            "decision",
             "missing",
             "moves",
         )
@@ -141,6 +227,10 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
         """Newest first."""
         steps = review.steps.select_related("by", "version").order_by("-number")
         return StepSerializer(steps, many=True).data
+
+    @extend_schema_field(DecisionSerializer(allow_null=True))
+    def get_decision(self, review: Review) -> Any:
+        return _decision(review)
 
     @extend_schema_field(
         serializers.ListField(
@@ -194,3 +284,26 @@ class ReturnSerializer(BasedOnSerializer):
 
 class WithdrawSerializer(BasedOnSerializer):
     note = serializers.CharField(max_length=2000, allow_blank=True)
+
+
+class DecideSerializer(BasedOnSerializer):
+    """`valid_until` is the last day of an approval. A rejection has none."""
+
+    outcome = serializers.ChoiceField(choices=Outcome.choices)
+    reason = serializers.CharField(max_length=2000)
+    valid_until = serializers.DateField(allow_null=True)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        until, today = attrs["valid_until"], timezone.now().date()
+        problem = None
+        if attrs["outcome"] == Outcome.REJECTED:
+            problem = until and "Only an approval has an end."
+        elif until is None:
+            problem = "An approval needs an end."
+        elif until <= today:
+            problem = "Choose a day in the future."
+        elif until > today + LONGEST_APPROVAL:
+            problem = "An approval can last two years at most."
+        if problem:
+            raise serializers.ValidationError({"valid_until": [problem]})
+        return attrs

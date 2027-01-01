@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { type ReviewRow, reviewsOf, STATES, startReview } from "../api/reviews";
+import {
+  decidedReviews,
+  OUTCOME,
+  type ReviewRow,
+  reviewsOf,
+  STATES,
+  standing,
+  startReview,
+} from "../api/reviews";
 import type { System } from "../api/systems";
 import { FormMessage, linkButton } from "./form";
 import { useOrganisation, useSignedIn } from "./signedIn";
@@ -33,19 +41,34 @@ export function SystemReviews({ system, busy }: { system: System; busy: boolean 
     }
   }
 
+  const decided = found && decidedReviews(found.reviews).get(system.id);
+  const now = standing(decided?.decision ?? undefined);
   return (
     <section>
-      <h2 className="text-3xl">Reviews</h2>
+      <h2 className="text-3xl">Decision</h2>
       <FormMessage>{message}</FormMessage>
-      {found?.reviews.length === 0 && <p className="mt-4 text-copper text-lg">Not reviewed yet</p>}
+      {found && <p className={`mt-4 text-lg ${now.open ? "text-copper" : ""}`}>{now.words}</p>}
+      {decided?.decision?.standing === "changed" && (
+        <p className="mt-1 max-w-[46ch] text-stone">
+          Version {decided.decision.version} of the description was approved. Somebody has to look
+          at the new one.
+        </p>
+      )}
+      {decided && (
+        <Link to={`/organisations/${id}/reviews/${decided.id}/decision`} className={linkButton}>
+          Open the decision record
+        </Link>
+      )}
       {found && found.reviews.length > 0 && (
-        <ul className="mt-5 border-walnut border-t">
+        <ul aria-label="Reviews" className="mt-5 border-walnut border-t">
           {found.reviews.map((review) => (
             <li key={review.id} className="border-walnut border-b py-3">
               <Link to={`/organisations/${id}/reviews/${review.id}`} className={linkButton}>
-                Started {day.format(new Date(review.created_at))}
+                Review of {day.format(new Date(review.created_at))}
               </Link>
-              <p className="text-stone">{STATES[review.state]}</p>
+              <p className="text-stone">
+                {review.decision ? OUTCOME[review.decision.outcome] : STATES[review.state]}
+              </p>
             </li>
           ))}
         </ul>

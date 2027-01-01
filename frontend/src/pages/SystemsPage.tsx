@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { type Decision, decidedReviews, reviews, standing } from "../api/reviews";
 import { STAGES, type Stage, type SystemRow, systems } from "../api/systems";
 import { Field, FormMessage, primaryButton, Select } from "../components/form";
 import { PageHeading } from "../components/PageHeading";
@@ -16,12 +17,19 @@ export function SystemsPage() {
   const { id, name, allowed_actions } = useOrganisation();
   const registers = allowed_actions.includes("register_system");
   const [rows, setRows] = useState<SystemRow[]>();
+  const [decisions, setDecisions] = useState<Map<string, Decision | null>>();
   const [message, setMessage] = useState<string>();
   const [words, setWords] = useState("");
   const [stage, setStage] = useState<Stage | "">("");
 
   useEffect(() => {
-    systems(id).then(setRows, (reason) => setMessage(fail(reason).message));
+    const problem = (reason: unknown) => setMessage(fail(reason).message);
+    systems(id).then(setRows, problem);
+    reviews(id).then(
+      (all) =>
+        setDecisions(new Map([...decidedReviews(all)].map(([key, row]) => [key, row.decision]))),
+      problem,
+    );
   }, [id, fail]);
 
   const found = rows?.filter((row) => matches(row, words, stage)) ?? [];
@@ -78,7 +86,7 @@ export function SystemsPage() {
           </p>
           <ul className="mt-3 border-walnut border-t" aria-label="AI systems">
             {found.map((row) => (
-              <Row key={row.id} row={row} />
+              <Row key={row.id} row={row} decisions={decisions} />
             ))}
           </ul>
         </>
@@ -87,9 +95,17 @@ export function SystemsPage() {
   );
 }
 
-function Row({ row }: { row: SystemRow }) {
+function Row({
+  row,
+  decisions,
+}: {
+  row: SystemRow;
+  /** Undefined until they are loaded. "No decision yet" would be wrong before. */
+  decisions?: Map<string, Decision | null>;
+}) {
+  const now = decisions && standing(decisions.get(row.id) ?? undefined);
   return (
-    <li className="relative grid gap-x-8 gap-y-1 border-walnut border-b py-5 hover:bg-walnut/40 md:grid-cols-[2fr_1fr_1fr] md:items-baseline">
+    <li className="relative grid gap-x-8 gap-y-1 border-walnut border-b py-5 hover:bg-walnut/40 md:grid-cols-[2fr_1fr_1.4fr_1fr] md:items-baseline">
       <div className="min-w-0">
         {/* The link covers the whole row, and a screen reader hears only the name. */}
         <Link
@@ -101,6 +117,7 @@ function Row({ row }: { row: SystemRow }) {
         <p className="break-words text-stone">{row.vendor || "Vendor not recorded"}</p>
       </div>
       <p>{STAGES[row.stage]}</p>
+      <p className={now?.open ? "text-copper" : ""}>{now?.words}</p>
       <p className={row.owner ? "break-words" : "text-copper"}>{row.owner?.name ?? "No owner"}</p>
     </li>
   );

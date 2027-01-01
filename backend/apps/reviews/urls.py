@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     AssessmentView,
+    DecisionView,
     ReturnView,
     ReviewsView,
     ReviewView,
@@ -26,4 +27,5 @@ urlpatterns = [
     path(f"{_ONE}/submit", SubmitView.as_view(), name="review-submit"),
     path(f"{_ONE}/return", ReturnView.as_view(), name="review-return"),
     path(f"{_ONE}/withdraw", WithdrawView.as_view(), name="review-withdraw"),
+    path(f"{_ONE}/decision", DecisionView.as_view(), name="review-decision"),
 ]

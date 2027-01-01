@@ -23,6 +23,7 @@ const signedIn = (...allowed_actions: string[]): Record<string, Answer> => ({
     200,
     [member("m1", "Ada", "contributor", true), member("m2", "Ben", "reviewer")],
   ],
+  "GET organisations/o1/reviews": [200, []],
   [`GET ${SYSTEMS}/s1/reviews`]: [200, { reviews: [], may_start: false }],
 });
 const FIRST: Version = {

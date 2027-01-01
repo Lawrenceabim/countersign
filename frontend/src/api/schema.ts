@@ -259,6 +259,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The decision record: the result, and everything that it was based on. */
+        get: operations["organisations_reviews_decision_retrieve"];
+        put?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        post: operations["organisations_reviews_decision_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organisations/{organisation_id}/reviews/{review_id}/return": {
         parameters: {
             query?: never;
@@ -554,6 +572,59 @@ export interface components {
             events: components["schemas"]["AuditEvent"][];
             has_older: boolean;
         };
+        /** @description What `decide_review` froze. Only for the description of the API. */
+        Basis: {
+            format: number;
+            organisation: string;
+            system: components["schemas"]["BasisSystem"];
+            description: components["schemas"]["BasisDescription"];
+            assessment: components["schemas"]["Sent"];
+            submitted_by: string;
+            /** Format: date-time */
+            submitted_at: string;
+            outcome: components["schemas"]["Outcome"];
+            reason: string;
+            /** Format: date */
+            valid_until: string | null;
+            decided_by: string;
+            /** Format: date-time */
+            decided_at: string;
+        };
+        BasisDescription: {
+            readonly number: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            created_by: string;
+            readonly purpose: string;
+            readonly vendor: string;
+            readonly model: string;
+            readonly data_used: string;
+            readonly people: string;
+            readonly regions: string;
+        };
+        BasisSystem: {
+            name: string;
+            stage: components["schemas"]["Stage"];
+            /** Format: date */
+            in_use_since: string | null;
+            owner: string | null;
+        };
+        /** @description `valid_until` is the last day of an approval. A rejection has none. */
+        Decide: {
+            based_on: number;
+            outcome: components["schemas"]["Outcome"];
+            reason: string;
+            /** Format: date */
+            valid_until: string | null;
+        };
+        /** @description The result of a review, and what it is worth today. */
+        Decision: {
+            readonly outcome: components["schemas"]["Outcome"];
+            /** Format: date */
+            readonly valid_until: string | null;
+            version: number;
+            readonly standing: components["schemas"]["StandingEnum"];
+        };
         /** @description `based_on` is the version that the person saw while writing. */
         Describe: {
             based_on: number;
@@ -613,7 +684,7 @@ export interface components {
             by: string;
         };
         /** @enum {string} */
-        MovesEnum: "edit" | "submit" | "return" | "withdraw";
+        MovesEnum: "edit" | "submit" | "return" | "withdraw" | "approve" | "reject";
         NewInvitation: {
             /** Format: uuid */
             readonly id: string;
@@ -632,6 +703,8 @@ export interface components {
             roles: components["schemas"]["Role"][];
             readonly allowed_actions: components["schemas"]["Action"][];
         };
+        /** @enum {string} */
+        Outcome: "approved" | "rejected";
         Owner: {
             /** Format: uuid */
             readonly id: string;
@@ -652,6 +725,18 @@ export interface components {
             email: string;
             roles: components["schemas"]["Role"][];
             has_account: boolean;
+        };
+        /** @description The result of a review, and what it is worth today. */
+        Record: {
+            readonly outcome: components["schemas"]["Outcome"];
+            /** Format: date */
+            readonly valid_until: string | null;
+            version: number;
+            readonly standing: components["schemas"]["StandingEnum"];
+            readonly basis: components["schemas"]["Basis"];
+            readonly digest: string;
+            /** @description Whether the record still has the fingerprint that it got when it was made. */
+            readonly intact: boolean;
         };
         Register: {
             name: string;
@@ -693,6 +778,7 @@ export interface components {
             readonly informed: string;
             readonly risks: components["schemas"]["Risk"][];
             readonly steps: components["schemas"]["Step"][];
+            readonly decision: components["schemas"]["Decision"] | null;
             readonly missing: components["schemas"]["MissingEnum"][];
             readonly moves: components["schemas"]["MovesEnum"][];
         };
@@ -712,9 +798,10 @@ export interface components {
             readonly created_at: string;
             started_by: string;
             readonly last_step: components["schemas"]["Move"] | null;
+            readonly decision: components["schemas"]["Decision"] | null;
         };
         /** @enum {string} */
-        ReviewState: "draft" | "in_review" | "changes_requested" | "withdrawn";
+        ReviewState: "draft" | "in_review" | "changes_requested" | "withdrawn" | "decided";
         Risk: {
             /** Format: uuid */
             readonly id: string;
@@ -757,6 +844,8 @@ export interface components {
         };
         /** @enum {string} */
         Stage: "idea" | "acquiring" | "in_use" | "retired";
+        /** @enum {string} */
+        StandingEnum: "approved" | "changed" | "expired" | "rejected";
         Step: {
             kind: components["schemas"]["StepKind"];
             /** Format: date-time */
@@ -768,7 +857,7 @@ export interface components {
             content: components["schemas"]["Sent"] | null;
         };
         /** @enum {string} */
-        StepKind: "submitted" | "returned" | "withdrawn";
+        StepKind: "submitted" | "returned" | "withdrawn" | "decided";
         /** @description `version` is the description that was on the person's screen. */
         Submit: {
             based_on: number;
@@ -1306,6 +1395,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Assessment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_decision_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Record"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_decision_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Decide"];
             };
         };
         responses: {

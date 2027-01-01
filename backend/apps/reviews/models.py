@@ -14,6 +14,7 @@ class State(models.TextChoices):
     IN_REVIEW = "in_review", "In review"
     CHANGES_REQUESTED = "changes_requested", "Changes requested"
     WITHDRAWN = "withdrawn", "Withdrawn"
+    DECIDED = "decided", "Decided"
 
 
 WRITING = (State.DRAFT, State.CHANGES_REQUESTED)
@@ -92,6 +93,7 @@ class Kind(models.TextChoices):
     SUBMITTED = "submitted", "Submitted"
     RETURNED = "returned", "Returned"
     WITHDRAWN = "withdrawn", "Withdrawn"
+    DECIDED = "decided", "Decided"
 
 
 class Step(TenantOwned):
@@ -117,6 +119,8 @@ class Step(TenantOwned):
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [
             models.UniqueConstraint(fields=["review", "number"], name="step_number_once"),
+            # Lets a decision point at a submission of its own review and at no other.
+            models.UniqueConstraint(fields=["organisation", "review", "id"], name="step_org_id"),
             models.CheckConstraint(condition=models.Q(kind__in=Kind.values), name="step_known"),
             models.CheckConstraint(
                 condition=models.Q(kind=Kind.SUBMITTED, content__isnull=False)
@@ -130,3 +134,62 @@ class Step(TenantOwned):
 
     def __str__(self) -> str:
         return f"{self.review_id} {self.number} {self.kind}"
+
+
+class Outcome(models.TextChoices):
+    APPROVED = "approved", "Approved"
+    REJECTED = "rejected", "Rejected"
+
+
+class Decision(TenantOwned):
+    """The end of a review. The database refuses to change or delete it.
+
+    `basis` is everything that the decision rests on, in words and not in links. So the record can
+    be read for years, whatever happens to the system or to the people.
+    """
+
+    review = models.OneToOneField(
+        Review, on_delete=models.PROTECT, related_name="decision", db_constraint=False
+    )
+    submission = models.ForeignKey(
+        Step, on_delete=models.PROTECT, related_name="+", db_constraint=False
+    )
+    outcome = models.CharField(max_length=20, choices=Outcome.choices)
+    # The last day on which an approval holds.
+    valid_until = models.DateField(null=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    # Copied here, so that the database can compare them with the person who decides.
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    basis = models.JSONField()
+    # SHA-256 of the basis, see `digest` in services.py.
+    digest = models.CharField(max_length=64)
+
+    class Meta:
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=~models.Q(decided_by=models.F("submitted_by")),
+                name="decision_not_by_submitter",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(owner=None) | ~models.Q(decided_by=models.F("owner")),
+                name="decision_not_by_owner",
+            ),
+            # An approval always ends, and somebody looks after the system.
+            models.CheckConstraint(
+                condition=models.Q(
+                    outcome=Outcome.APPROVED, valid_until__isnull=False, owner__isnull=False
+                )
+                | models.Q(outcome=Outcome.REJECTED, valid_until__isnull=True),
+                name="decision_outcome_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.review_id} {self.outcome}"

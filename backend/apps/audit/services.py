@@ -42,6 +42,7 @@ class Event(StrEnum):
     REVIEW_SUBMITTED = "review.submitted"
     REVIEW_RETURNED = "review.returned"
     REVIEW_WITHDRAWN = "review.withdrawn"
+    REVIEW_DECIDED = "review.decided"
     ACCOUNT_SIGNED_IN = "account.signed_in"
     ACCOUNT_PASSWORD_CHANGED = "account.password_changed"  # noqa: S105
 

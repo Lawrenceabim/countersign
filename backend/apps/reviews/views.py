@@ -17,10 +17,12 @@ from apps.registry.services import Outdated
 from apps.tenancy.permissions import Action
 from apps.tenancy.views import OrganisationScopedView
 
-from .models import Review, Risk, Step
+from .models import Decision, Review, Risk, Step
 from .serializers import (
     AssessmentSerializer,
     BasedOnSerializer,
+    DecideSerializer,
+    RecordSerializer,
     ReturnSerializer,
     ReviewListSerializer,
     ReviewRowSerializer,
@@ -32,6 +34,7 @@ from .serializers import (
 from .services import (
     add_risk,
     change_risk,
+    decide_review,
     may_start,
     remove_risk,
     return_review,
@@ -39,6 +42,13 @@ from .services import (
     submit_review,
     withdraw_review,
     write_assessment,
+)
+
+NOT_THERE = (
+    Review.DoesNotExist,
+    Risk.DoesNotExist,
+    Decision.DoesNotExist,
+    AISystem.DoesNotExist,
 )
 
 
@@ -51,7 +61,7 @@ class ReviewsBase(OrganisationScopedView):
         steps = Step.objects.defer("content").select_related("by").order_by("number")
         return (
             Review.objects.filter(organisation_id=self.membership.organisation_id)
-            .select_related("system", "started_by")
+            .select_related("system", "started_by", "decision__submission__version")
             .prefetch_related(Prefetch("steps", steps))
             .order_by("-created_at", "id")
         )
@@ -82,7 +92,7 @@ class ReviewsBase(OrganisationScopedView):
                 "Somebody changed this while it was on your screen. Nothing of yours is saved yet.",
                 status.HTTP_409_CONFLICT,
             )
-        elif isinstance(exc, Review.DoesNotExist | Risk.DoesNotExist | AISystem.DoesNotExist):
+        elif isinstance(exc, NOT_THERE):
             exc = NotFound()
         return super().handle_exception(exc)
 
@@ -177,3 +187,22 @@ class WithdrawView(ReviewsBase):
     @extend_schema(request=WithdrawSerializer, responses=ReviewSerializer)
     def post(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
         return self.change(withdraw_review, WithdrawSerializer(data=request.data), review_id)
+
+
+class DecisionView(ReviewsBase):
+    actions: ClassVar[dict[str, Action]] = {
+        "GET": Action.VIEW,
+        "POST": Action.DECIDE_REVIEW,
+    }
+
+    @extend_schema(responses=RecordSerializer)
+    def get(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
+        """The decision record: the result, and everything that it was based on."""
+        decision = Decision.objects.select_related("review__system", "submission__version").get(
+            organisation_id=organisation_id, review_id=review_id
+        )
+        return Response(RecordSerializer(decision).data)
+
+    @extend_schema(request=DecideSerializer, responses=ReviewSerializer)
+    def post(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
+        return self.change(decide_review, DecideSerializer(data=request.data), review_id)

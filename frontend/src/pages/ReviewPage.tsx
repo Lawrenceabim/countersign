@@ -7,7 +7,9 @@ import {
   addRisk,
   changedSince,
   changeRisk,
+  decide,
   review as load,
+  plainDay,
   QUESTIONS,
   type Review,
   type Risk,
@@ -22,16 +24,16 @@ import {
 } from "../api/reviews";
 import { ALL_PARTS, PARTS } from "../api/systems";
 import { EditForm, Fact } from "../components/editing";
-import { FormMessage, linkButton, primaryButton } from "../components/form";
+import { FormMessage, linkButton, primaryButton, quietButton } from "../components/form";
 import { Notice } from "../components/Layout";
 import { PageHeading } from "../components/PageHeading";
-import { AnswersForm, NoteForm, RiskForm } from "../components/reviewForms";
+import { AnswersForm, ApproveForm, NoteForm, RiskForm } from "../components/reviewForms";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
 
 const moment = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
 type Editing =
-  | { what: "answers" | "new risk" | "return" | "withdraw" }
+  | { what: "answers" | "new risk" | "return" | "withdraw" | "approve" | "reject" }
   | { what: "risk" | "remove"; risk: string };
 
 export function ReviewPage() {
@@ -140,6 +142,30 @@ export function ReviewPage() {
               onSaved={saved("Sent back to the owner.")}
               onCancel={close}
             />
+          ) : editing?.what === "approve" ? (
+            <ApproveForm
+              review={review}
+              send={(body) =>
+                act((based_on) => decide(ids, { ...body, outcome: "approved", based_on }))
+              }
+              onSaved={saved("Approved.")}
+              onCancel={close}
+            />
+          ) : editing?.what === "reject" ? (
+            <NoteForm
+              title={`Reject ${review.system_name}`}
+              button="Reject"
+              label="Why it may not be used"
+              hint="This is final and ends the review. If something is only missing, ask for changes instead."
+              required
+              send={(reason) =>
+                act((based_on) =>
+                  decide(ids, { outcome: "rejected", reason, valid_until: null, based_on }),
+                )
+              }
+              onSaved={saved("Rejected.")}
+              onCancel={close}
+            />
           ) : editing?.what === "withdraw" ? (
             <NoteForm
               title="Withdraw this review"
@@ -165,15 +191,35 @@ export function ReviewPage() {
                   {busy ? "Sending…" : "Send for review"}
                 </button>
               )}
-              {offers("return") && (
-                <button
-                  type="button"
-                  className={`mt-6 ${primaryButton}`}
-                  onClick={() => edit({ what: "return" })}
-                >
-                  Ask for changes
-                </button>
-              )}
+              <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-3">
+                {offers("approve") && (
+                  <button
+                    type="button"
+                    className={primaryButton}
+                    onClick={() => edit({ what: "approve" })}
+                  >
+                    Approve
+                  </button>
+                )}
+                {offers("reject") && (
+                  <button
+                    type="button"
+                    className={quietButton}
+                    onClick={() => edit({ what: "reject" })}
+                  >
+                    Reject
+                  </button>
+                )}
+                {offers("return") && (
+                  <button
+                    type="button"
+                    className={review.moves.includes("reject") ? linkButton : primaryButton}
+                    onClick={() => edit({ what: "return" })}
+                  >
+                    Ask for changes
+                  </button>
+                )}
+              </div>
               {offers("withdraw") && (
                 <div className="mt-4">
                   <button
@@ -317,11 +363,26 @@ export function ReviewPage() {
 
 /** What is going on, and what this person or somebody else has to do next. */
 function Situation({ review }: { review: Review }) {
+  const { id, allowed_actions } = useOrganisation();
   const last = review.steps[0];
   const owner = review.owner?.name;
   const say = (text: ReactNode) => <p className="mt-4 max-w-[46ch] text-stone">{text}</p>;
   if (review.state === "withdrawn")
     return say(`${last?.by} withdrew this review. It stays here for the record.`);
+  if (review.decision)
+    return (
+      <>
+        <p className="mt-4 text-lg">
+          {review.decision.valid_until
+            ? `Approved until ${plainDay(review.decision.valid_until)}`
+            : "Rejected"}
+        </p>
+        <p className="text-stone">By {last?.by}</p>
+        <Link to={`/organisations/${id}/reviews/${review.id}/decision`} className={linkButton}>
+          Open the decision record
+        </Link>
+      </>
+    );
   if (review.state === "in_review")
     return (
       <>
@@ -331,11 +392,14 @@ function Situation({ review }: { review: Review }) {
         {review.latest_version > review.description.number && (
           <p className="mt-4 max-w-[46ch] border-copper border-l-2 pl-4">
             The system has changed since. This review is about version {review.description.number}{" "}
-            of its description, and the latest is version {review.latest_version}.
+            of its description, and the latest is version {review.latest_version}. It can’t be
+            approved like this. Ask for changes, so that the owner sends the new one.
           </p>
         )}
-        {review.moves.includes("return") &&
-          say("You can send it back with questions. Approving and rejecting come next.")}
+        {!owner && say("Nobody looks after this system, so it can’t be approved.")}
+        {allowed_actions.includes("decide_review") &&
+          !review.moves.includes("reject") &&
+          say("You look after this system or sent it, so somebody else has to decide.")}
       </>
     );
   return (
@@ -368,7 +432,7 @@ function Situation({ review }: { review: Review }) {
   );
 }
 
-function AnswerList({ answers }: { answers: Answers }) {
+export function AnswerList({ answers }: { answers: Answers }) {
   return (
     <dl className="mt-5 border-walnut border-t">
       {ALL_QUESTIONS.map((one) => (
@@ -394,7 +458,12 @@ function RiskWords({ risk }: { risk: Risk }) {
   );
 }
 
-const DONE = { submitted: "Sent for review", returned: "Sent back", withdrawn: "Withdrawn" };
+const DONE = {
+  submitted: "Sent for review",
+  returned: "Sent back",
+  withdrawn: "Withdrawn",
+  decided: "Decided",
+};
 
 function History({ review: { steps, created_at, started_by } }: { review: Review }) {
   return (

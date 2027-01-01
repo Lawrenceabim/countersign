@@ -491,6 +491,81 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/decision:
+    get:
+      operationId: organisations_reviews_decision_retrieve
+      description: 'The decision record: the result, and everything that it was based
+        on.'
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Record'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: organisations_reviews_decision_create
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decide'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/reviews/{review_id}/return:
     post:
       operationId: organisations_reviews_return_create
@@ -1284,6 +1359,161 @@ components:
       required:
       - events
       - has_older
+    Basis:
+      type: object
+      description: What `decide_review` froze. Only for the description of the API.
+      properties:
+        format:
+          type: integer
+        organisation:
+          type: string
+        system:
+          $ref: '#/components/schemas/BasisSystem'
+        description:
+          $ref: '#/components/schemas/BasisDescription'
+        assessment:
+          $ref: '#/components/schemas/Sent'
+        submitted_by:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+        reason:
+          type: string
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+        decided_by:
+          type: string
+        decided_at:
+          type: string
+          format: date-time
+      required:
+      - assessment
+      - decided_at
+      - decided_by
+      - description
+      - format
+      - organisation
+      - outcome
+      - reason
+      - submitted_at
+      - submitted_by
+      - system
+      - valid_until
+    BasisDescription:
+      type: object
+      properties:
+        number:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by:
+          type: string
+        purpose:
+          type: string
+          readOnly: true
+        vendor:
+          type: string
+          readOnly: true
+        model:
+          type: string
+          readOnly: true
+        data_used:
+          type: string
+          readOnly: true
+        people:
+          type: string
+          readOnly: true
+        regions:
+          type: string
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - data_used
+      - model
+      - number
+      - people
+      - purpose
+      - regions
+      - vendor
+    BasisSystem:
+      type: object
+      properties:
+        name:
+          type: string
+        stage:
+          $ref: '#/components/schemas/Stage'
+        in_use_since:
+          type:
+          - string
+          - 'null'
+          format: date
+        owner:
+          type:
+          - string
+          - 'null'
+      required:
+      - in_use_since
+      - name
+      - owner
+      - stage
+    Decide:
+      type: object
+      description: '`valid_until` is the last day of an approval. A rejection has
+        none.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        outcome:
+          $ref: '#/components/schemas/Outcome'
+        reason:
+          type: string
+          maxLength: 2000
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+      required:
+      - based_on
+      - outcome
+      - reason
+      - valid_until
+    Decision:
+      type: object
+      description: The result of a review, and what it is worth today.
+      properties:
+        outcome:
+          allOf:
+          - $ref: '#/components/schemas/Outcome'
+          readOnly: true
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+          readOnly: true
+        version:
+          type: integer
+        standing:
+          allOf:
+          - $ref: '#/components/schemas/StandingEnum'
+          readOnly: true
+      required:
+      - outcome
+      - standing
+      - valid_until
+      - version
     Describe:
       type: object
       description: '`based_on` is the version that the person saw while writing.'
@@ -1454,6 +1684,8 @@ components:
       - submit
       - return
       - withdraw
+      - approve
+      - reject
       type: string
     NewInvitation:
       type: object
@@ -1504,6 +1736,11 @@ components:
       - id
       - name
       - roles
+    Outcome:
+      enum:
+      - approved
+      - rejected
+      type: string
     Owner:
       type: object
       properties:
@@ -1561,6 +1798,46 @@ components:
       - has_account
       - organisation
       - roles
+    Record:
+      type: object
+      description: The result of a review, and what it is worth today.
+      properties:
+        outcome:
+          allOf:
+          - $ref: '#/components/schemas/Outcome'
+          readOnly: true
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date
+          readOnly: true
+        version:
+          type: integer
+        standing:
+          allOf:
+          - $ref: '#/components/schemas/StandingEnum'
+          readOnly: true
+        basis:
+          allOf:
+          - $ref: '#/components/schemas/Basis'
+          readOnly: true
+        digest:
+          type: string
+          readOnly: true
+        intact:
+          type: boolean
+          description: Whether the record still has the fingerprint that it got when
+            it was made.
+          readOnly: true
+      required:
+      - basis
+      - digest
+      - intact
+      - outcome
+      - standing
+      - valid_until
+      - version
     Register:
       type: object
       properties:
@@ -1682,6 +1959,11 @@ components:
           items:
             $ref: '#/components/schemas/Step'
           readOnly: true
+        decision:
+          oneOf:
+          - $ref: '#/components/schemas/Decision'
+          - type: 'null'
+          readOnly: true
         missing:
           type: array
           items:
@@ -1694,6 +1976,7 @@ components:
           readOnly: true
       required:
       - created_at
+      - decision
       - description
       - id
       - informed
@@ -1752,8 +2035,14 @@ components:
           - $ref: '#/components/schemas/Move'
           - type: 'null'
           readOnly: true
+        decision:
+          oneOf:
+          - $ref: '#/components/schemas/Decision'
+          - type: 'null'
+          readOnly: true
       required:
       - created_at
+      - decision
       - id
       - last_step
       - started_by
@@ -1766,6 +2055,7 @@ components:
       - in_review
       - changes_requested
       - withdrawn
+      - decided
       type: string
     Risk:
       type: object
@@ -1891,6 +2181,13 @@ components:
       - in_use
       - retired
       type: string
+    StandingEnum:
+      enum:
+      - approved
+      - changed
+      - expired
+      - rejected
+      type: string
     Step:
       type: object
       properties:
@@ -1927,6 +2224,7 @@ components:
       - submitted
       - returned
       - withdrawn
+      - decided
       type: string
     Submit:
       type: object
