@@ -30,3 +30,13 @@ export function cameraAt(shots: readonly Shot[], time: number): Shot {
     aside: a.aside + (b.aside - a.aside) * move,
   };
 }
+
+/**
+ * How many times further away the camera stands, so that the whole picture fits.
+ * With the words beside it, an almost square window is too narrow for both. With the words below,
+ * the picture moves up and needs room for that.
+ */
+export function distanceFor(aspect: number, beside: boolean, retreat: number): number {
+  if (beside) return Math.max(1, 1.6 / aspect);
+  return Math.max(1.3, 1 + (1 - aspect) * retreat);
+}

@@ -4,7 +4,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import type { Shot } from "./camera";
+import { distanceFor, type Shot } from "./camera";
 import { courtroom, materials } from "./courtroom";
 import { Quality } from "./quality";
 
@@ -48,6 +48,8 @@ type Direction = {
 
 export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  // Like `lg:` in the style sheet. The canvas itself is narrower where the scroll bar takes space.
+  const wide = window.matchMedia("(min-width: 1024px)");
   const small = window.matchMedia("(max-width: 1023px)").matches;
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -93,8 +95,7 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
 
     function aim(width: number, height: number) {
       const { eye, target, aside } = shotAt(time);
-      // A narrow screen steps back, so that the picture still fits.
-      const back = camera.aspect < 1 ? 1 + (1 - camera.aspect) * retreat : 1;
+      const back = distanceFor(camera.aspect, wide.matches, retreat);
       const sway = still.matches ? 0 : 0.03 * Math.sin(clock * 0.22);
       const angle = eased.x * 0.1 + sway;
       const [x, z] = [(eye[0] - target[0]) * back, (eye[2] - target[2]) * back];
@@ -105,7 +106,7 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
       );
       camera.lookAt(...target);
       // The words are beside the picture on a wide screen and below it on a narrow one.
-      if (width >= 1024)
+      if (wide.matches)
         camera.setViewOffset(width, height, -width * (0.19 + aside) * side, 0, width, height);
       else camera.setViewOffset(width, height, 0, height * 0.17, width, height);
       camera.updateMatrixWorld();

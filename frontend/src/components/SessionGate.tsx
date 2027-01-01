@@ -1,6 +1,7 @@
 import { type ReactNode, type SubmitEvent, useCallback, useEffect, useState } from "react";
 import { currentUser, signIn, type User } from "../api/account";
 import { type ApiError, asApiError } from "../api/client";
+import { Copyright } from "./Copyright";
 import { Field, FormMessage, primaryButton, quietButton } from "./form";
 import { Logo } from "./Logo";
 
@@ -15,6 +16,9 @@ export function Door({ children }: { children: ReactNode }) {
           </a>
         </header>
         <main className="my-auto w-full max-w-md pt-6 pb-20">{children}</main>
+        <footer className="pb-8">
+          <Copyright />
+        </footer>
       </div>
       <div
         className="hidden bg-[url(/justice.jpg)] bg-cover bg-night bg-center lg:block"
