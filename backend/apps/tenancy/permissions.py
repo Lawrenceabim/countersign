@@ -21,6 +21,7 @@ class Action(StrEnum):
     ASSIGN_OWNER = "assign_owner"
     UPDATE_CONTROL = "update_control"
     SUBMIT_REVIEW = "submit_review"
+    RETURN_REVIEW = "return_review"
     CONFIRM_CLASSIFICATION = "confirm_classification"
     DECIDE_REVIEW = "decide_review"
     RECORD_CHANGE = "record_change"
@@ -37,6 +38,8 @@ ALLOWED: dict[Action, set[Role]] = {
     Action.ASSIGN_OWNER: {Role.REVIEWER, Role.ADMIN},
     Action.UPDATE_CONTROL: {Role.REVIEWER},
     Action.SUBMIT_REVIEW: set(),
+    # Approvers too. Otherwise they could only reject what is almost good enough.
+    Action.RETURN_REVIEW: {Role.REVIEWER, Role.APPROVER},
     Action.CONFIRM_CLASSIFICATION: {Role.REVIEWER},
     Action.DECIDE_REVIEW: {Role.APPROVER},
     Action.RECORD_CHANGE: {Role.CONTRIBUTOR, Role.REVIEWER, Role.APPROVER, Role.ADMIN},

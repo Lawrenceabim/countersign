@@ -208,6 +208,143 @@ export interface paths {
         patch: operations["organisations_members_partial_update"];
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every review in the organisation, newest first. */
+        get: operations["organisations_reviews_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        get: operations["organisations_reviews_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/assessment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        put: operations["organisations_reviews_assessment_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        post: operations["organisations_reviews_return_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/risks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        post: operations["organisations_reviews_risks_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/risks/{risk_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        put: operations["organisations_reviews_risks_update"];
+        post?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        delete: operations["organisations_reviews_risks_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        post: operations["organisations_reviews_submit_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        post: operations["organisations_reviews_withdraw_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organisations/{organisation_id}/systems": {
         parameters: {
             query?: never;
@@ -291,6 +428,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/systems/{system_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The reviews of one system, newest first, and whether this person can start another. */
+        get: operations["organisations_systems_reviews_retrieve"];
+        put?: never;
+        /** @description The services check the right, because it depends on the owner and on the state. */
+        post: operations["organisations_systems_reviews_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organisations/{organisation_id}/systems/{system_id}/versions": {
         parameters: {
             query?: never;
@@ -362,9 +517,17 @@ export interface components {
             password?: string;
         };
         /** @enum {string} */
-        Action: "view" | "register_system" | "edit_system" | "assign_owner" | "update_control" | "submit_review" | "confirm_classification" | "decide_review" | "record_change" | "read_audit_log" | "manage_members";
+        Action: "view" | "register_system" | "edit_system" | "assign_owner" | "update_control" | "submit_review" | "return_review" | "confirm_classification" | "decide_review" | "record_change" | "read_audit_log" | "manage_members";
         /** @enum {string} */
         Answering: "ok" | "unavailable";
+        /** @description `based_on` is the revision that was on the person's screen. */
+        Assessment: {
+            based_on: number;
+            need: string;
+            oversight: string;
+            limits: string;
+            informed: string;
+        };
         /** @description Without a member, the system has no owner. */
         Assign: {
             /** Format: uuid */
@@ -407,7 +570,7 @@ export interface components {
         };
         Facts: {
             name: string;
-            stage: components["schemas"]["StageEnum"];
+            stage: components["schemas"]["Stage"];
             /** Format: date */
             in_use_since: string | null;
         };
@@ -441,6 +604,16 @@ export interface components {
             roles: components["schemas"]["Role"][];
             readonly is_you: boolean;
         };
+        /** @enum {string} */
+        MissingEnum: "need" | "oversight" | "limits" | "informed" | "risks";
+        Move: {
+            kind: components["schemas"]["StepKind"];
+            /** Format: date-time */
+            readonly created_at: string;
+            by: string;
+        };
+        /** @enum {string} */
+        MovesEnum: "edit" | "submit" | "return" | "withdraw";
         NewInvitation: {
             /** Format: uuid */
             readonly id: string;
@@ -482,7 +655,7 @@ export interface components {
         };
         Register: {
             name: string;
-            stage: components["schemas"]["StageEnum"];
+            stage: components["schemas"]["Stage"];
             /** Format: date */
             in_use_since: string | null;
             /** Format: uuid */
@@ -494,15 +667,87 @@ export interface components {
             people: string;
             regions: string;
         };
+        /** @description `based_on` is the revision that was on the person's screen. */
+        Return: {
+            based_on: number;
+            note: string;
+        };
+        Review: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly system_id: string;
+            system_name: string;
+            owner: components["schemas"]["Owner"] | null;
+            readonly state: components["schemas"]["ReviewState"];
+            readonly revision: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            started_by: string;
+            readonly description: components["schemas"]["Version"];
+            /** @description Higher than the version above if somebody has described the system again. */
+            readonly latest_version: number;
+            readonly need: string;
+            readonly oversight: string;
+            readonly limits: string;
+            readonly informed: string;
+            readonly risks: components["schemas"]["Risk"][];
+            readonly steps: components["schemas"]["Step"][];
+            readonly missing: components["schemas"]["MissingEnum"][];
+            readonly moves: components["schemas"]["MovesEnum"][];
+        };
+        ReviewList: {
+            reviews: components["schemas"]["ReviewRow"][];
+            may_start: boolean;
+        };
+        /** @description A review in a list. */
+        ReviewRow: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly system_id: string;
+            system_name: string;
+            readonly state: components["schemas"]["ReviewState"];
+            /** Format: date-time */
+            readonly created_at: string;
+            started_by: string;
+            readonly last_step: components["schemas"]["Move"] | null;
+        };
+        /** @enum {string} */
+        ReviewState: "draft" | "in_review" | "changes_requested" | "withdrawn";
+        Risk: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly harm: string;
+            readonly who: string;
+            readonly severity: components["schemas"]["Severity"];
+            readonly treatment: string;
+        };
         /** @enum {string} */
         Role: "contributor" | "reviewer" | "approver" | "auditor" | "admin";
         Roles: {
             roles: components["schemas"]["Role"][];
         };
+        /** @description The assessment as it was when somebody sent it. */
+        Sent: {
+            need: string;
+            oversight: string;
+            limits: string;
+            informed: string;
+            risks: components["schemas"]["SentRisk"][];
+        };
+        SentRisk: {
+            harm: string;
+            who: string;
+            severity: components["schemas"]["Severity"];
+            treatment: string;
+        };
         /** @description Without a user, the visitor isn't signed in. */
         Session: {
             user: components["schemas"]["User"] | null;
         };
+        /** @enum {string} */
+        Severity: "minor" | "serious" | "severe";
         SignIn: {
             email: string;
             password: string;
@@ -511,12 +756,29 @@ export interface components {
             user: components["schemas"]["User"];
         };
         /** @enum {string} */
-        StageEnum: "idea" | "acquiring" | "in_use" | "retired";
+        Stage: "idea" | "acquiring" | "in_use" | "retired";
+        Step: {
+            kind: components["schemas"]["StepKind"];
+            /** Format: date-time */
+            readonly created_at: string;
+            by: string;
+            number: number;
+            version: number;
+            note?: string;
+            content: components["schemas"]["Sent"] | null;
+        };
+        /** @enum {string} */
+        StepKind: "submitted" | "returned" | "withdrawn";
+        /** @description `version` is the description that was on the person's screen. */
+        Submit: {
+            based_on: number;
+            version: number;
+        };
         System: {
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
-            readonly stage: components["schemas"]["StageEnum"];
+            readonly stage: components["schemas"]["Stage"];
             /** Format: date */
             readonly in_use_since: string | null;
             owner: components["schemas"]["Owner"] | null;
@@ -528,7 +790,7 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             name: string;
-            stage: components["schemas"]["StageEnum"];
+            stage: components["schemas"]["Stage"];
             owner: components["schemas"]["Owner"] | null;
             vendor: string;
             version: number;
@@ -555,6 +817,19 @@ export interface components {
             readonly data_used: string;
             readonly people: string;
             readonly regions: string;
+        };
+        /** @description `based_on` is the revision that was on the person's screen. */
+        Withdraw: {
+            based_on: number;
+            note: string;
+        };
+        /** @description `based_on` is the revision that was on the person's screen. */
+        WriteRisk: {
+            based_on: number;
+            harm: string;
+            who: string;
+            severity: components["schemas"]["Severity"];
+            treatment: string;
         };
         Problem: {
             type: string;
@@ -957,6 +1232,312 @@ export interface operations {
             };
         };
     };
+    organisations_reviews_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewRow"][];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_assessment_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Assessment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_return_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Return"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_risks_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteRisk"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_risks_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+                risk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteRisk"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_risks_destroy: {
+        parameters: {
+            query: {
+                based_on: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+                risk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_submit_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Submit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_withdraw_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Withdraw"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     organisations_systems_list: {
         parameters: {
             query?: never;
@@ -1109,6 +1690,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["System"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_reviews_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_reviews_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
                 };
             };
             /** @description An error */

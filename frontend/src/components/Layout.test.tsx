@@ -77,6 +77,7 @@ describe("the pages of an organisation", () => {
     const pages = within(await screen.findByRole("navigation", { name: "Contoso" }));
     expect(pages.getAllByRole("link").map((link) => link.textContent)).toEqual([
       "AI systems",
+      "Reviews",
       "Members",
     ]);
   });

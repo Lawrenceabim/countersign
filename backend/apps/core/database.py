@@ -19,6 +19,9 @@ ACCESS: dict[str, tuple[str, ...]] = {
     "audit_auditevent": ("SELECT", "INSERT"),
     "registry_aisystem": ("SELECT", "INSERT", "UPDATE"),
     "registry_systemversion": ("SELECT", "INSERT"),
+    "reviews_review": ("SELECT", "INSERT", "UPDATE"),
+    "reviews_risk": ("SELECT", "INSERT", "UPDATE", "DELETE"),
+    "reviews_step": ("SELECT", "INSERT"),
     "django_migrations": ("SELECT",),
     # Django creates these, but Countersign has its own roles and doesn't use them.
     "django_content_type": (),

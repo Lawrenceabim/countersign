@@ -18,7 +18,7 @@ class Outdated(Exception):
     """Somebody else saved a newer version while this person was writing."""
 
 
-def _lock(actor: Membership, system_id: UUID) -> AISystem:
+def lock_system(actor: Membership, system_id: UUID) -> AISystem:
     # "of self": without it, PostgreSQL would lock the owner's membership too.
     return AISystem.objects.select_for_update(of=("self",)).get(
         organisation_id=actor.organisation_id, pk=system_id
@@ -85,7 +85,7 @@ def register_system(
 @transaction.atomic
 def change_system(actor: Membership, system_id: UUID, **wanted: Any) -> None:
     """Name, stage and the date of first use. These don't make a new version."""
-    system = _lock(actor, system_id)
+    system = lock_system(actor, system_id)
     changes = {
         field: (_plain(getattr(system, field)), _plain(value))
         for field, value in wanted.items()
@@ -128,7 +128,7 @@ def assign_owner(actor: Membership, system_id: UUID, member_id: UUID | None) -> 
     # The member first, in the same order as when someone leaves. Otherwise the two could block
     # each other.
     owner = _owner(actor, member_id)
-    system = _lock(actor, system_id)
+    system = lock_system(actor, system_id)
     if owner != system.owner:
         _hand_over(actor.user_id, system, owner)
 
@@ -150,7 +150,7 @@ def describe_system(
     actor: Membership, system_id: UUID, *, based_on: int, reason: str, **description: str
 ) -> None:
     """Save a new description. The old one stays as it is."""
-    system = _lock(actor, system_id)
+    system = lock_system(actor, system_id)
     last = system.versions.order_by("-number")[0]
     if last.number != based_on:
         raise Outdated

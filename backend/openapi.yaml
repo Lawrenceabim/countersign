@@ -385,6 +385,369 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews:
+    get:
+      operationId: organisations_reviews_list
+      description: Every review in the organisation, newest first.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReviewRow'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}:
+    get:
+      operationId: organisations_reviews_retrieve
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/assessment:
+    put:
+      operationId: organisations_reviews_assessment_update
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assessment'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/return:
+    post:
+      operationId: organisations_reviews_return_create
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Return'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/risks:
+    post:
+      operationId: organisations_reviews_risks_create
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteRisk'
+        required: true
+      security:
+      - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/risks/{risk_id}:
+    put:
+      operationId: organisations_reviews_risks_update
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: risk_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteRisk'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: organisations_reviews_risks_destroy
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: query
+        name: based_on
+        schema:
+          type: integer
+          minimum: 1
+        required: true
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: risk_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/submit:
+    post:
+      operationId: organisations_reviews_submit_create
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Submit'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/withdraw:
+    post:
+      operationId: organisations_reviews_withdraw_create
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Withdraw'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/systems:
     get:
       operationId: organisations_systems_list
@@ -586,6 +949,75 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/systems/{system_id}/reviews:
+    get:
+      operationId: organisations_systems_reviews_retrieve
+      description: The reviews of one system, newest first, and whether this person
+        can start another.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: system_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: organisations_systems_reviews_create
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: system_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/systems/{system_id}/versions:
     post:
       operationId: organisations_systems_versions_create
@@ -744,6 +1176,7 @@ components:
       - assign_owner
       - update_control
       - submit_review
+      - return_review
       - confirm_classification
       - decide_review
       - record_change
@@ -755,6 +1188,31 @@ components:
       - ok
       - unavailable
       type: string
+    Assessment:
+      type: object
+      description: '`based_on` is the revision that was on the person''s screen.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        need:
+          type: string
+          maxLength: 2000
+        oversight:
+          type: string
+          maxLength: 2000
+        limits:
+          type: string
+          maxLength: 2000
+        informed:
+          type: string
+          maxLength: 2000
+      required:
+      - based_on
+      - informed
+      - limits
+      - need
+      - oversight
     Assign:
       type: object
       description: Without a member, the system has no owner.
@@ -877,7 +1335,7 @@ components:
           type: string
           maxLength: 120
         stage:
-          $ref: '#/components/schemas/StageEnum'
+          $ref: '#/components/schemas/Stage'
         in_use_since:
           type:
           - string
@@ -967,6 +1425,36 @@ components:
       - is_you
       - name
       - roles
+    MissingEnum:
+      enum:
+      - need
+      - oversight
+      - limits
+      - informed
+      - risks
+      type: string
+    Move:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StepKind'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        by:
+          type: string
+      required:
+      - by
+      - created_at
+      - kind
+    MovesEnum:
+      enum:
+      - edit
+      - submit
+      - return
+      - withdraw
+      type: string
     NewInvitation:
       type: object
       properties:
@@ -1080,7 +1568,7 @@ components:
           type: string
           maxLength: 120
         stage:
-          $ref: '#/components/schemas/StageEnum'
+          $ref: '#/components/schemas/Stage'
         in_use_since:
           type:
           - string
@@ -1120,6 +1608,191 @@ components:
       - regions
       - stage
       - vendor
+    Return:
+      type: object
+      description: '`based_on` is the revision that was on the person''s screen.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - based_on
+      - note
+    Review:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        system_id:
+          type: string
+          format: uuid
+          readOnly: true
+        system_name:
+          type: string
+        owner:
+          oneOf:
+          - $ref: '#/components/schemas/Owner'
+          - type: 'null'
+        state:
+          allOf:
+          - $ref: '#/components/schemas/ReviewState'
+          readOnly: true
+        revision:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_by:
+          type: string
+        description:
+          allOf:
+          - $ref: '#/components/schemas/Version'
+          readOnly: true
+        latest_version:
+          type: integer
+          description: Higher than the version above if somebody has described the
+            system again.
+          readOnly: true
+        need:
+          type: string
+          readOnly: true
+        oversight:
+          type: string
+          readOnly: true
+        limits:
+          type: string
+          readOnly: true
+        informed:
+          type: string
+          readOnly: true
+        risks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Risk'
+          readOnly: true
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/Step'
+          readOnly: true
+        missing:
+          type: array
+          items:
+            $ref: '#/components/schemas/MissingEnum'
+          readOnly: true
+        moves:
+          type: array
+          items:
+            $ref: '#/components/schemas/MovesEnum'
+          readOnly: true
+      required:
+      - created_at
+      - description
+      - id
+      - informed
+      - latest_version
+      - limits
+      - missing
+      - moves
+      - need
+      - oversight
+      - owner
+      - revision
+      - risks
+      - started_by
+      - state
+      - steps
+      - system_id
+      - system_name
+    ReviewList:
+      type: object
+      properties:
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewRow'
+        may_start:
+          type: boolean
+      required:
+      - may_start
+      - reviews
+    ReviewRow:
+      type: object
+      description: A review in a list.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        system_id:
+          type: string
+          format: uuid
+          readOnly: true
+        system_name:
+          type: string
+        state:
+          allOf:
+          - $ref: '#/components/schemas/ReviewState'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        started_by:
+          type: string
+        last_step:
+          oneOf:
+          - $ref: '#/components/schemas/Move'
+          - type: 'null'
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - last_step
+      - started_by
+      - state
+      - system_id
+      - system_name
+    ReviewState:
+      enum:
+      - draft
+      - in_review
+      - changes_requested
+      - withdrawn
+      type: string
+    Risk:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        harm:
+          type: string
+          readOnly: true
+        who:
+          type: string
+          readOnly: true
+        severity:
+          allOf:
+          - $ref: '#/components/schemas/Severity'
+          readOnly: true
+        treatment:
+          type: string
+          readOnly: true
+      required:
+      - harm
+      - id
+      - severity
+      - treatment
+      - who
     Role:
       enum:
       - contributor
@@ -1138,6 +1811,44 @@ components:
           maxItems: 5
       required:
       - roles
+    Sent:
+      type: object
+      description: The assessment as it was when somebody sent it.
+      properties:
+        need:
+          type: string
+        oversight:
+          type: string
+        limits:
+          type: string
+        informed:
+          type: string
+        risks:
+          type: array
+          items:
+            $ref: '#/components/schemas/SentRisk'
+      required:
+      - informed
+      - limits
+      - need
+      - oversight
+      - risks
+    SentRisk:
+      type: object
+      properties:
+        harm:
+          type: string
+        who:
+          type: string
+        severity:
+          $ref: '#/components/schemas/Severity'
+        treatment:
+          type: string
+      required:
+      - harm
+      - severity
+      - treatment
+      - who
     Session:
       type: object
       description: Without a user, the visitor isn't signed in.
@@ -1148,6 +1859,12 @@ components:
           - type: 'null'
       required:
       - user
+    Severity:
+      enum:
+      - minor
+      - serious
+      - severe
+      type: string
     SignIn:
       type: object
       properties:
@@ -1167,13 +1884,63 @@ components:
           $ref: '#/components/schemas/User'
       required:
       - user
-    StageEnum:
+    Stage:
       enum:
       - idea
       - acquiring
       - in_use
       - retired
       type: string
+    Step:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/StepKind'
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        by:
+          type: string
+        number:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        version:
+          type: integer
+        note:
+          type: string
+          maxLength: 2000
+        content:
+          oneOf:
+          - $ref: '#/components/schemas/Sent'
+          - type: 'null'
+      required:
+      - by
+      - content
+      - created_at
+      - kind
+      - number
+      - version
+    StepKind:
+      enum:
+      - submitted
+      - returned
+      - withdrawn
+      type: string
+    Submit:
+      type: object
+      description: '`version` is the description that was on the person''s screen.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - based_on
+      - version
     System:
       type: object
       properties:
@@ -1186,7 +1953,7 @@ components:
           readOnly: true
         stage:
           allOf:
-          - $ref: '#/components/schemas/StageEnum'
+          - $ref: '#/components/schemas/Stage'
           readOnly: true
         in_use_since:
           type:
@@ -1228,7 +1995,7 @@ components:
           type: string
           maxLength: 120
         stage:
-          $ref: '#/components/schemas/StageEnum'
+          $ref: '#/components/schemas/Stage'
         owner:
           oneOf:
           - $ref: '#/components/schemas/Owner'
@@ -1314,6 +2081,43 @@ components:
       - reason
       - regions
       - vendor
+    Withdraw:
+      type: object
+      description: '`based_on` is the revision that was on the person''s screen.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - based_on
+      - note
+    WriteRisk:
+      type: object
+      description: '`based_on` is the revision that was on the person''s screen.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        harm:
+          type: string
+          maxLength: 1000
+        who:
+          type: string
+          maxLength: 300
+        severity:
+          $ref: '#/components/schemas/Severity'
+        treatment:
+          type: string
+          maxLength: 1000
+      required:
+      - based_on
+      - harm
+      - severity
+      - treatment
+      - who
     Problem:
       type: object
       required:

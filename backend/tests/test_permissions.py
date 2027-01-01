@@ -11,6 +11,7 @@ edit_system             own         yes      no       no      no
 assign_owner            own         yes      no       no      yes
 update_control          own         yes      no       no      no
 submit_review           own         no       no       no      no
+return_review           no          yes      yes      no      no
 confirm_classification  no          yes      no       no      no
 decide_review           no          no       yes      no      no
 record_change           yes         yes      yes      no      yes

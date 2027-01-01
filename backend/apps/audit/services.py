@@ -34,6 +34,14 @@ class Event(StrEnum):
     SYSTEM_CHANGED = "system.changed"
     SYSTEM_OWNER_CHANGED = "system.owner_changed"
     SYSTEM_DESCRIBED = "system.described"
+    REVIEW_STARTED = "review.started"
+    REVIEW_ASSESSED = "review.assessed"
+    REVIEW_RISK_ADDED = "review.risk_added"
+    REVIEW_RISK_CHANGED = "review.risk_changed"
+    REVIEW_RISK_REMOVED = "review.risk_removed"
+    REVIEW_SUBMITTED = "review.submitted"
+    REVIEW_RETURNED = "review.returned"
+    REVIEW_WITHDRAWN = "review.withdrawn"
     ACCOUNT_SIGNED_IN = "account.signed_in"
     ACCOUNT_PASSWORD_CHANGED = "account.password_changed"  # noqa: S105
 

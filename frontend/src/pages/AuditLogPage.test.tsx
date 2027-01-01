@@ -60,6 +60,24 @@ describe("an entry in words", () => {
       { event: "member.joined", actor: null, person: BEN, changes: { roles: [null, ["admin"]] } },
     ],
     [
+      "Ada wrote in the assessment of Scout: human control, known limits",
+      {
+        event: "review.assessed",
+        changes: { name: ["Scout", "Scout"], parts: [null, ["oversight", "limits"]] },
+      },
+    ],
+    [
+      "Ada changed a risk of Scout from minor to severe",
+      {
+        event: "review.risk_changed",
+        changes: { name: ["Scout", "Scout"], severity: ["minor", "severe"] },
+      },
+    ],
+    [
+      "Ada sent Scout for review, as described in version 2",
+      { event: "review.submitted", changes: { name: ["Scout", "Scout"], version: [null, 2] } },
+    ],
+    [
       "Ada changed Scout: the name from CV tool to Scout, and the stage from “Idea” to “In use”",
       {
         event: "system.changed",
