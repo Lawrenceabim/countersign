@@ -8,6 +8,7 @@ action                  contributor reviewer approver auditor admin
 view                    yes         yes      yes      yes     yes
 register_system         yes         yes      no       no      yes
 edit_system             own         yes      no       no      no
+assign_owner            own         yes      no       no      yes
 update_control          own         yes      no       no      no
 submit_review           own         no       no       no      no
 confirm_classification  no          yes      no       no      no

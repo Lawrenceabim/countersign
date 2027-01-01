@@ -30,6 +30,10 @@ class Event(StrEnum):
     MEMBER_ROLES_CHANGED = "member.roles_changed"
     MEMBER_REMOVED = "member.removed"
     MEMBER_LEFT = "member.left"
+    SYSTEM_REGISTERED = "system.registered"
+    SYSTEM_CHANGED = "system.changed"
+    SYSTEM_OWNER_CHANGED = "system.owner_changed"
+    SYSTEM_DESCRIBED = "system.described"
     ACCOUNT_SIGNED_IN = "account.signed_in"
     ACCOUNT_PASSWORD_CHANGED = "account.password_changed"  # noqa: S105
 

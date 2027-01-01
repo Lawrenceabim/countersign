@@ -1,0 +1,107 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { STAGES, type Stage, type SystemRow, systems } from "../api/systems";
+import { Field, FormMessage, primaryButton, Select } from "../components/form";
+import { PageHeading } from "../components/PageHeading";
+import { useOrganisation, useSignedIn } from "../components/signedIn";
+
+const matches = (row: SystemRow, words: string, stage: Stage | "") =>
+  (!stage || row.stage === stage) &&
+  [row.name, row.vendor, row.owner?.name ?? ""].some((text) =>
+    text.toLowerCase().includes(words.trim().toLowerCase()),
+  );
+
+export function SystemsPage() {
+  const { fail } = useSignedIn();
+  const { id, name, allowed_actions } = useOrganisation();
+  const registers = allowed_actions.includes("register_system");
+  const [rows, setRows] = useState<SystemRow[]>();
+  const [message, setMessage] = useState<string>();
+  const [words, setWords] = useState("");
+  const [stage, setStage] = useState<Stage | "">("");
+
+  useEffect(() => {
+    systems(id).then(setRows, (reason) => setMessage(fail(reason).message));
+  }, [id, fail]);
+
+  const found = rows?.filter((row) => matches(row, words, stage)) ?? [];
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <PageHeading above={name}>AI systems</PageHeading>
+        </div>
+        {registers && (
+          <Link to="new" className={primaryButton}>
+            Register an AI system
+          </Link>
+        )}
+      </div>
+      <div className="mt-6">
+        <FormMessage>{message}</FormMessage>
+      </div>
+      {rows?.length === 0 && (
+        <p className="mt-8 max-w-[56ch] text-lg text-stone">
+          Nothing is registered yet.{" "}
+          {registers
+            ? "Start with a system that people already use, even if nobody has approved it."
+            : "A contributor, a reviewer or an administrator can register the first one."}
+        </p>
+      )}
+      {rows && rows.length > 0 && (
+        <>
+          <search className="mt-8 grid max-w-3xl gap-6 sm:grid-cols-[2fr_1fr]">
+            <Field
+              label="Search"
+              type="search"
+              placeholder="Name, vendor or owner"
+              value={words}
+              onChange={(event) => setWords(event.target.value)}
+            />
+            <Select
+              label="Stage"
+              value={stage}
+              onChange={(event) => setStage(event.target.value as Stage | "")}
+            >
+              <option value="">All stages</option>
+              {Object.entries(STAGES).map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </Select>
+          </search>
+          <p role="status" className="mt-8 text-stone">
+            {found.length === rows.length
+              ? `${rows.length} ${rows.length === 1 ? "system" : "systems"}`
+              : `${found.length} of ${rows.length} systems`}
+          </p>
+          <ul className="mt-3 border-walnut border-t" aria-label="AI systems">
+            {found.map((row) => (
+              <Row key={row.id} row={row} />
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
+function Row({ row }: { row: SystemRow }) {
+  return (
+    <li className="relative grid gap-x-8 gap-y-1 border-walnut border-b py-5 hover:bg-walnut/40 md:grid-cols-[2fr_1fr_1fr] md:items-baseline">
+      <div className="min-w-0">
+        {/* The link covers the whole row, and a screen reader hears only the name. */}
+        <Link
+          to={row.id}
+          className="break-words font-semibold text-lg underline underline-offset-4 after:absolute after:inset-0"
+        >
+          {row.name}
+        </Link>
+        <p className="break-words text-stone">{row.vendor || "Vendor not recorded"}</p>
+      </div>
+      <p>{STAGES[row.stage]}</p>
+      <p className={row.owner ? "break-words" : "text-copper"}>{row.owner?.name ?? "No owner"}</p>
+    </li>
+  );
+}

@@ -208,6 +208,112 @@ export interface paths {
         patch: operations["organisations_members_partial_update"];
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Base for everything inside one organisation. Its address has `organisation_id`.
+         *
+         *     Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+         *     From there on, the database shows only the rows of this organisation.
+         *     A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+         */
+        get: operations["organisations_systems_list"];
+        put?: never;
+        /**
+         * @description Base for everything inside one organisation. Its address has `organisation_id`.
+         *
+         *     Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+         *     From there on, the database shows only the rows of this organisation.
+         *     A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+         */
+        post: operations["organisations_systems_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/systems/{system_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Base for everything inside one organisation. Its address has `organisation_id`.
+         *
+         *     Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+         *     From there on, the database shows only the rows of this organisation.
+         *     A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+         */
+        get: operations["organisations_systems_retrieve"];
+        /**
+         * @description Base for everything inside one organisation. Its address has `organisation_id`.
+         *
+         *     Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+         *     From there on, the database shows only the rows of this organisation.
+         *     A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+         */
+        put: operations["organisations_systems_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/systems/{system_id}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Base for everything inside one organisation. Its address has `organisation_id`.
+         *
+         *     Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+         *     From there on, the database shows only the rows of this organisation.
+         *     A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+         */
+        put: operations["organisations_systems_owner_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/systems/{system_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Base for everything inside one organisation. Its address has `organisation_id`.
+         *
+         *     Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+         *     From there on, the database shows only the rows of this organisation.
+         *     A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+         */
+        post: operations["organisations_systems_versions_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session": {
         parameters: {
             query?: never;
@@ -256,9 +362,14 @@ export interface components {
             password?: string;
         };
         /** @enum {string} */
-        Action: "view" | "register_system" | "edit_system" | "update_control" | "submit_review" | "confirm_classification" | "decide_review" | "record_change" | "read_audit_log" | "manage_members";
+        Action: "view" | "register_system" | "edit_system" | "assign_owner" | "update_control" | "submit_review" | "confirm_classification" | "decide_review" | "record_change" | "read_audit_log" | "manage_members";
         /** @enum {string} */
         Answering: "ok" | "unavailable";
+        /** @description Without a member, the system has no owner. */
+        Assign: {
+            /** Format: uuid */
+            owner_id: string | null;
+        };
         AuditEvent: {
             /** Format: uuid */
             readonly id: string;
@@ -280,8 +391,25 @@ export interface components {
             events: components["schemas"]["AuditEvent"][];
             has_older: boolean;
         };
+        /** @description `based_on` is the version that the person saw while writing. */
+        Describe: {
+            based_on: number;
+            reason: string;
+            purpose: string;
+            vendor: string;
+            model: string;
+            data_used: string;
+            people: string;
+            regions: string;
+        };
         Ended: {
             ended: number;
+        };
+        Facts: {
+            name: string;
+            stage: components["schemas"]["StageEnum"];
+            /** Format: date */
+            in_use_since: string | null;
         };
         Health: {
             status: components["schemas"]["Answering"];
@@ -331,6 +459,11 @@ export interface components {
             roles: components["schemas"]["Role"][];
             readonly allowed_actions: components["schemas"]["Action"][];
         };
+        Owner: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+        };
         PasswordChange: {
             current_password: string;
             new_password: string;
@@ -346,6 +479,20 @@ export interface components {
             email: string;
             roles: components["schemas"]["Role"][];
             has_account: boolean;
+        };
+        Register: {
+            name: string;
+            stage: components["schemas"]["StageEnum"];
+            /** Format: date */
+            in_use_since: string | null;
+            /** Format: uuid */
+            owner_id: string | null;
+            purpose: string;
+            vendor: string;
+            model: string;
+            data_used: string;
+            people: string;
+            regions: string;
         };
         /** @enum {string} */
         Role: "contributor" | "reviewer" | "approver" | "auditor" | "admin";
@@ -363,6 +510,29 @@ export interface components {
         SignedIn: {
             user: components["schemas"]["User"];
         };
+        /** @enum {string} */
+        StageEnum: "idea" | "acquiring" | "in_use" | "retired";
+        System: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly stage: components["schemas"]["StageEnum"];
+            /** Format: date */
+            readonly in_use_since: string | null;
+            owner: components["schemas"]["Owner"] | null;
+            readonly versions: components["schemas"]["Version"][];
+            readonly allowed_actions: components["schemas"]["Action"][];
+        };
+        /** @description A system in the list. */
+        SystemRow: {
+            /** Format: uuid */
+            readonly id: string;
+            name: string;
+            stage: components["schemas"]["StageEnum"];
+            owner: components["schemas"]["Owner"] | null;
+            vendor: string;
+            version: number;
+        };
         Token: {
             token: string;
         };
@@ -372,6 +542,19 @@ export interface components {
             /** Format: email */
             email: string;
             name: string;
+        };
+        Version: {
+            readonly number: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            created_by: string;
+            readonly reason: string;
+            readonly purpose: string;
+            readonly vendor: string;
+            readonly model: string;
+            readonly data_used: string;
+            readonly people: string;
+            readonly regions: string;
         };
         Problem: {
             type: string;
@@ -761,6 +944,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Member"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemRow"][];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Register"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["System"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["System"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Facts"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["System"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_owner_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Assign"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["System"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_systems_versions_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                system_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Describe"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["System"];
                 };
             };
             /** @description An error */

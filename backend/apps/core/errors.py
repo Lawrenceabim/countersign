@@ -25,10 +25,9 @@ CONTENT_TYPE = "application/problem+json"
 class Problem(exceptions.APIException):
     """A refusal that isn't about one field."""
 
-    status_code = HTTPStatus.BAD_REQUEST
-
-    def __init__(self, code: str, detail: str) -> None:
+    def __init__(self, code: str, detail: str, status: int = HTTPStatus.BAD_REQUEST) -> None:
         super().__init__(detail, code)
+        self.status_code = status
 
 
 def _body(

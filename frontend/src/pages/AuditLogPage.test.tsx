@@ -59,6 +59,31 @@ describe("an entry in words", () => {
       "Ben joined as Administrator",
       { event: "member.joined", actor: null, person: BEN, changes: { roles: [null, ["admin"]] } },
     ],
+    [
+      "Ada changed Scout: the name from CV tool to Scout, and the stage from “Idea” to “In use”",
+      {
+        event: "system.changed",
+        changes: { name: ["CV tool", "Scout"], stage: ["idea", "in_use"] },
+      },
+    ],
+    [
+      "Ada made Ben the owner of Scout",
+      {
+        event: "system.owner_changed",
+        changes: { name: ["Scout", "Scout"], owner: [null, "Ben"] },
+      },
+    ],
+    [
+      "Ada saved version 3 of Scout. Changed: vendor, data it uses",
+      {
+        event: "system.described",
+        changes: {
+          name: ["Scout", "Scout"],
+          version: [2, 3],
+          parts: [null, ["vendor", "data_used"]],
+        },
+      },
+    ],
     ["Ada something.new", { event: "something.new" }],
   ])("%s", (sentence, over) => {
     expect(`${actorName(event(over))} ${words(event(over))}`).toBe(sentence);

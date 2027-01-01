@@ -10,6 +10,7 @@ urlpatterns = [
     path("api/v1/account/password", PasswordView.as_view(), name="password"),
     path("api/v1/", include("apps.tenancy.urls")),
     path("api/v1/", include("apps.audit.urls")),
+    path("api/v1/", include("apps.registry.urls")),
 ]
 
 handler400 = "apps.core.errors.bad_request"

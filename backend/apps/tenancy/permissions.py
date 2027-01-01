@@ -18,6 +18,7 @@ class Action(StrEnum):
     VIEW = "view"
     REGISTER_SYSTEM = "register_system"
     EDIT_SYSTEM = "edit_system"
+    ASSIGN_OWNER = "assign_owner"
     UPDATE_CONTROL = "update_control"
     SUBMIT_REVIEW = "submit_review"
     CONFIRM_CLASSIFICATION = "confirm_classification"
@@ -32,6 +33,8 @@ ALLOWED: dict[Action, set[Role]] = {
     Action.VIEW: set(Role),
     Action.REGISTER_SYSTEM: {Role.CONTRIBUTOR, Role.REVIEWER, Role.ADMIN},
     Action.EDIT_SYSTEM: {Role.REVIEWER},
+    # Administrators too, or nobody could help when the only person in charge has left.
+    Action.ASSIGN_OWNER: {Role.REVIEWER, Role.ADMIN},
     Action.UPDATE_CONTROL: {Role.REVIEWER},
     Action.SUBMIT_REVIEW: set(),
     Action.CONFIRM_CLASSIFICATION: {Role.REVIEWER},
@@ -42,7 +45,12 @@ ALLOWED: dict[Action, set[Role]] = {
 }
 
 # A contributor may also do these with a system or control that is assigned to them.
-ALLOWED_TO_OWNER = {Action.EDIT_SYSTEM, Action.UPDATE_CONTROL, Action.SUBMIT_REVIEW}
+ALLOWED_TO_OWNER = {
+    Action.EDIT_SYSTEM,
+    Action.ASSIGN_OWNER,
+    Action.UPDATE_CONTROL,
+    Action.SUBMIT_REVIEW,
+}
 
 
 def may(action: Action, roles: Collection[str], *, owns: bool = False) -> bool:

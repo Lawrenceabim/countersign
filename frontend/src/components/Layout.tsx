@@ -11,6 +11,7 @@ import { OrganisationContext, SignedInContext, useSignedIn } from "./signedIn";
 
 /** The pages of an organisation, in the order of the menu, and who may see them. */
 const PAGES: { name: string; address: string; needs: Organisation["allowed_actions"][number] }[] = [
+  { name: "AI systems", address: "systems", needs: "view" },
   { name: "Members", address: "members", needs: "view" },
   { name: "Audit log", address: "audit-log", needs: "read_audit_log" },
 ];

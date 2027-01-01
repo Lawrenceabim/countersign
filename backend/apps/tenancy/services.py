@@ -72,6 +72,14 @@ def _record_member(
     )
 
 
+def _release_systems(actor: Membership, member: Membership) -> None:
+    """Someone who is no longer a contributor here can't look after AI systems."""
+    # Here and not at the top, because the register builds on this module.
+    from apps.registry.services import release_systems
+
+    release_systems(actor.user_id, member)
+
+
 def _keep_an_admin(member: Membership) -> None:
     others = Membership.objects.filter(
         organisation_id=member.organisation_id, roles__contains=[Role.ADMIN.value]
@@ -131,6 +139,8 @@ def change_roles(actor: Membership, member_id: UUID, roles: Collection[str]) -> 
         member.roles = wanted
         member.save(update_fields=["roles"])
         _record_member(Event.MEMBER_ROLES_CHANGED, actor.user_id, member, before, wanted)
+        if Role.CONTRIBUTOR not in wanted:
+            _release_systems(actor, member)
     return member
 
 
@@ -138,9 +148,13 @@ def change_roles(actor: Membership, member_id: UUID, roles: Collection[str]) -> 
 def remove_member(actor: Membership, member_id: UUID) -> None:
     """Their account stays, because it may belong to other organisations too."""
     _lock(actor.organisation_id)
-    member = Membership.objects.get(organisation_id=actor.organisation_id, pk=member_id)
+    # Locked, so that nobody gives them a system while they go.
+    member = Membership.objects.select_for_update().get(
+        organisation_id=actor.organisation_id, pk=member_id
+    )
     _keep_an_admin(member)
     event = Event.MEMBER_LEFT if member.user_id == actor.user_id else Event.MEMBER_REMOVED
+    _release_systems(actor, member)
     _record_member(event, actor.user_id, member, member.roles, None)
     member.delete()
 

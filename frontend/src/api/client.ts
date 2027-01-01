@@ -35,7 +35,7 @@ function waitMessage(response: Response): string {
 async function toError(response: Response): Promise<ApiError> {
   if (response.status === 429) return new ApiError(429, waitMessage(response));
   if (response.status === 401) return new ApiError(401, "Your session has ended. Sign in again.");
-  if (![400, 403, 404].includes(response.status)) {
+  if (![400, 403, 404, 409].includes(response.status)) {
     // The header is there whenever our own server answered, whatever the body looks like.
     const number = response.headers.get("X-Request-ID");
     return new ApiError(
