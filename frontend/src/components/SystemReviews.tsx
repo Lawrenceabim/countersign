@@ -78,9 +78,14 @@ export function SystemReviews({ system, busy }: { system: System; busy: boolean 
         </ul>
       )}
       {found?.may_start && !busy && (
-        <button type="button" className={linkButton} disabled={starting} onClick={start}>
-          {starting ? "Starting…" : "Start a review"}
-        </button>
+        <>
+          <button type="button" className={linkButton} disabled={starting} onClick={start}>
+            {starting ? "Starting…" : "Start a review"}
+          </button>
+          {found.reviews.length > 0 && (
+            <p className="text-stone">It starts with what the last one said.</p>
+          )}
+        </>
       )}
     </section>
   );

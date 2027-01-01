@@ -108,6 +108,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The open conditions of all approvals, the most urgent first. */
+        get: operations["organisations_conditions_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/conditions/{condition_id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records that a condition is met. It answers with the review. */
+        post: operations["organisations_conditions_done_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organisations/{organisation_id}/invitations": {
         parameters: {
             query?: never;
@@ -341,6 +375,23 @@ export interface paths {
         post?: never;
         /** @description The services check the right, because it depends on the owner and on the state. */
         delete: operations["organisations_reviews_risks_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reviews/{review_id}/safeguards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Says what is known about one safeguard. */
+        put: operations["organisations_reviews_safeguards_update"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -587,6 +638,12 @@ export interface components {
         };
         /** @enum {string} */
         Action: "view" | "register_system" | "edit_system" | "assign_owner" | "update_control" | "submit_review" | "return_review" | "confirm_classification" | "decide_review" | "record_change" | "read_audit_log" | "manage_members";
+        AgreedCondition: {
+            text: string;
+            person: string;
+            /** Format: date */
+            due: string;
+        };
         Answered: {
             question: string;
             answer: string;
@@ -629,7 +686,7 @@ export interface components {
             events: components["schemas"]["AuditEvent"][];
             has_older: boolean;
         };
-        /** @description What `decide_review` froze. Format 1 had no classification. */
+        /** @description What `decide_review` froze. Format 1 had no classification, safeguards or conditions. */
         Basis: {
             format: number;
             organisation: string;
@@ -644,6 +701,7 @@ export interface components {
             reason: string;
             /** Format: date */
             valid_until: string | null;
+            conditions?: components["schemas"]["AgreedCondition"][];
             decided_by: string;
             /** Format: date-time */
             decided_at: string;
@@ -687,6 +745,29 @@ export interface components {
             level: components["schemas"]["Level"];
             reason: string;
         };
+        Complete: {
+            note: string;
+            url: string;
+        };
+        /** @description What has to happen after an approval, and what somebody recorded about it. */
+        Condition: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            review_id: string;
+            system_name: string;
+            readonly text: string;
+            person: string;
+            /** Format: date */
+            readonly due: string;
+            /** Format: date-time */
+            readonly done_at: string | null;
+            done_by?: string | null;
+            readonly done_note: string;
+            readonly done_url: string;
+            /** @description Whether the person who asks can record it as done. */
+            readonly may_complete: boolean;
+        };
         Confirmed: {
             level: components["schemas"]["Level"];
             reason: string;
@@ -694,6 +775,8 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        /** @enum {string} */
+        ControlEnum: "instructions" | "oversight" | "inputs" | "monitoring" | "incidents" | "logs" | "workers" | "privacy" | "informed" | "rights" | "registered" | "chat" | "marked" | "literacy" | "fairness" | "vendor" | "retirement";
         /** @description `valid_until` is the last day of an approval. A rejection has none. */
         Decide: {
             based_on: number;
@@ -701,6 +784,7 @@ export interface components {
             reason: string;
             /** Format: date */
             valid_until: string | null;
+            conditions: components["schemas"]["WriteCondition"][];
         };
         /** @description The result of a review, and what it is worth today. */
         Decision: {
@@ -730,6 +814,11 @@ export interface components {
         };
         Ended: {
             ended: number;
+        };
+        Evidence: {
+            title: string;
+            /** Format: uri */
+            url: string;
         };
         Facts: {
             name: string;
@@ -776,7 +865,7 @@ export interface components {
             readonly is_you: boolean;
         };
         /** @enum {string} */
-        MissingEnum: "need" | "oversight" | "limits" | "informed" | "screening" | "risks";
+        MissingEnum: "need" | "oversight" | "limits" | "informed" | "screening" | "safeguards" | "risks";
         Move: {
             kind: components["schemas"]["StepKind"];
             /** Format: date-time */
@@ -900,7 +989,9 @@ export interface components {
                 [key: string]: string[];
             };
             readonly classification: components["schemas"]["Classification"] | null;
+            readonly safeguards: components["schemas"]["Safeguard"][];
             readonly decision: components["schemas"]["Decision"] | null;
+            readonly conditions: components["schemas"]["Condition"][];
             readonly missing: components["schemas"]["MissingEnum"][];
             readonly moves: components["schemas"]["MovesEnum"][];
         };
@@ -937,6 +1028,18 @@ export interface components {
         Roles: {
             roles: components["schemas"]["Role"][];
         };
+        /** @description `helps` names what it helps to address, in our own reading. */
+        Safeguard: {
+            id: string;
+            name: string;
+            help: string;
+            helps: string[];
+            status: components["schemas"]["SafeguardStatus"] | components["schemas"]["NullEnum"];
+            note: string;
+            evidence: components["schemas"]["Evidence"][];
+        };
+        /** @enum {string} */
+        SafeguardStatus: "in_place" | "planned" | "missing" | "not_needed";
         /** @description `based_on` is the revision that was on the person's screen. */
         Screening: {
             based_on: number;
@@ -944,7 +1047,7 @@ export interface components {
                 [key: string]: string[];
             };
         };
-        /** @description The assessment as it was when somebody sent it. The first ones had no classification. */
+        /** @description The assessment as it was when somebody sent it. The first ones had only answers and risks. */
         Sent: {
             need: string;
             oversight: string;
@@ -952,6 +1055,7 @@ export interface components {
             informed: string;
             risks: components["schemas"]["SentRisk"][];
             classification?: components["schemas"]["Suggestion"];
+            safeguards?: components["schemas"]["Safeguard"][];
         };
         SentRisk: {
             harm: string;
@@ -962,6 +1066,14 @@ export interface components {
         /** @description Without a user, the visitor isn't signed in. */
         Session: {
             user: components["schemas"]["User"] | null;
+        };
+        /** @description `based_on` is the revision that was on the person's screen. */
+        SetSafeguard: {
+            based_on: number;
+            control: components["schemas"]["ControlEnum"];
+            status: components["schemas"]["SafeguardStatus"];
+            note: string;
+            evidence: components["schemas"]["Evidence"][];
         };
         /** @enum {string} */
         Severity: "minor" | "serious" | "severe";
@@ -975,7 +1087,7 @@ export interface components {
         /** @enum {string} */
         Stage: "idea" | "acquiring" | "in_use" | "retired";
         /** @enum {string} */
-        StandingEnum: "approved" | "changed" | "expired" | "rejected";
+        StandingEnum: "approved" | "changed" | "overdue" | "expired" | "rejected";
         Step: {
             kind: components["schemas"]["StepKind"];
             /** Format: date-time */
@@ -1053,6 +1165,15 @@ export interface components {
         Withdraw: {
             based_on: number;
             note: string;
+        };
+        /** @description `control` is the safeguard with the gap, or empty for a condition about something else. */
+        WriteCondition: {
+            control: string;
+            text: string;
+            /** Format: uuid */
+            person_id: string;
+            /** Format: date */
+            due: string;
         };
         /** @description `based_on` is the revision that was on the person's screen. */
         WriteRisk: {
@@ -1261,6 +1382,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_conditions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Condition"][];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_conditions_done_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                condition_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Complete"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
                 };
             };
             /** @description An error */
@@ -1780,6 +1966,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description An error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    organisations_reviews_safeguards_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSafeguard"];
+            };
+        };
         responses: {
             200: {
                 headers: {

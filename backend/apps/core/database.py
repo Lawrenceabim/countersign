@@ -24,6 +24,7 @@ ACCESS: dict[str, tuple[str, ...]] = {
     "reviews_step": ("SELECT", "INSERT"),
     "reviews_classification": ("SELECT", "INSERT"),
     "reviews_decision": ("SELECT", "INSERT"),
+    "reviews_condition": ("SELECT", "INSERT", "UPDATE"),
     "django_migrations": ("SELECT",),
     # Django creates these, but Countersign has its own roles and doesn't use them.
     "django_content_type": (),

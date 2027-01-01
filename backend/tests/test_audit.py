@@ -272,6 +272,8 @@ def test_an_event_name_is_never_changed() -> None:
         "review.risk_changed",
         "review.risk_removed",
         "review.screened",
+        "review.safeguard_set",
+        "review.condition_done",
         "review.classified",
         "review.submitted",
         "review.returned",

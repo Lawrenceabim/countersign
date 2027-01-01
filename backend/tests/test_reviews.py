@@ -43,6 +43,7 @@ SCREENING = {
     "fakes": ["no"],
     "publishes": ["no"],
 }
+SAFE = {"status": "in_place", "note": "", "evidence": []}
 RISK = {
     "harm": "Suitable people are sorted out.",
     "who": "Applicants with career breaks",
@@ -93,6 +94,9 @@ class Desk:
     def write(self) -> None:
         assert self.do("put", "assessment", **ANSWERS).status_code == 200
         assert self.do("put", "screening", answers=SCREENING).status_code == 200
+        # Straight into the database, because there are many. tests/test_safeguards.py uses the API.
+        known = {one["id"]: {**SAFE} for one in self.seen["safeguards"]}
+        Review.objects.filter(pk=self.seen["id"]).update(safeguards=known)
         assert self.do("post", "risks", **RISK).status_code == 201
 
     def submit(self) -> Any:
@@ -102,7 +106,12 @@ class Desk:
         return self.do("post", "classification", level=level, reason=reason)
 
     def decide(self, **other: Any) -> Any:
-        body = {"outcome": "approved", "reason": "People decide.", "valid_until": in_days(365)}
+        body = {
+            "outcome": "approved",
+            "reason": "People decide.",
+            "valid_until": in_days(365),
+            "conditions": [],
+        }
         return self.do("post", "decision", **{**body, **other})
 
 
@@ -119,7 +128,15 @@ def test_from_the_start_to_the_second_submission(
     desk: Desk, owner: Membership, reviewer: Membership, system: AISystem
 ) -> None:
     assert desk.seen["state"] == "draft"
-    assert desk.seen["missing"] == ["need", "oversight", "limits", "informed", "screening", "risks"]
+    assert desk.seen["missing"] == [
+        "need",
+        "oversight",
+        "limits",
+        "informed",
+        "screening",
+        "safeguards",
+        "risks",
+    ]
     early = desk.submit()
     assert (early.status_code, early.json()["code"]) == (400, "incomplete")
 
@@ -150,6 +167,7 @@ def test_from_the_start_to_the_second_submission(
     assert (back["by"], back["note"], back["content"]) == ("Rita", "Who checks the checkers?", None)
     # What Rita read the first time is still there.
     assert first["content"].pop("classification")["level"] == "high"
+    assert {one["status"] for one in first["content"].pop("safeguards")} == {"in_place"}
     assert first["content"] == {**ANSWERS, "risks": [RISK]}
     assert second["content"]["oversight"] == better["oversight"]
 

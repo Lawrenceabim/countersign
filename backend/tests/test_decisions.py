@@ -76,7 +76,9 @@ def test_an_old_record_still_shows_what_was_approved(
     before = record(desk)
     assert before["intact"]
     basis = before["basis"]
-    assert basis["assessment"] == {**ANSWERS, "risks": [RISK]}
+    safeguards = basis["assessment"]["safeguards"]
+    assert {one["status"] for one in safeguards} == {"in_place"}
+    assert basis["assessment"] == {**ANSWERS, "risks": [RISK], "safeguards": safeguards}
     level = basis["classification"]
     assert (level["level"], level["confirmed"]["level"]) == ("high", "high")
     assert (level["confirmed"]["by"], level["rules"]) == ("Rita", RULES)
@@ -178,6 +180,7 @@ def test_two_approvers_at_the_same_moment() -> None:
                 outcome=outcome,
                 reason="x",
                 valid_until=timezone.now().date() if outcome == "approved" else None,
+                conditions=[],
             )
             outcomes.append("decided")
         except Outdated:

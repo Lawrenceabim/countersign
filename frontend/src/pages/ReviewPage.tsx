@@ -9,6 +9,7 @@ import {
   changedSince,
   changeRisk,
   classify,
+  completeCondition,
   decide,
   levelWords,
   review as load,
@@ -21,17 +22,21 @@ import {
   SEVERITY,
   STATES,
   type Step,
+  setSafeguard,
   submitReview,
   withdrawReview,
   writeAnswers,
 } from "../api/reviews";
 import { ALL_PARTS, PARTS } from "../api/systems";
 import { Answered, Levels, WhyLevel } from "../components/ActLevel";
+import { ApproveForm } from "../components/ApproveForm";
+import { Conditions } from "../components/Conditions";
 import { EditForm, Fact } from "../components/editing";
 import { FormMessage, linkButton, primaryButton, quietButton } from "../components/form";
 import { Notice } from "../components/Layout";
 import { PageHeading } from "../components/PageHeading";
-import { AnswersForm, ApproveForm, NoteForm, RiskForm } from "../components/reviewForms";
+import { AnswersForm, NoteForm, RiskForm } from "../components/reviewForms";
+import { SafeguardForm, SafeguardWords } from "../components/Safeguards";
 import { ClassifyForm, ScreeningForm } from "../components/screeningForms";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
 
@@ -49,7 +54,8 @@ type Editing =
         | "approve"
         | "reject";
     }
-  | { what: "risk" | "remove"; risk: string };
+  | { what: "risk" | "remove"; risk: string }
+  | { what: "safeguard" | "condition"; of: string };
 
 export function ReviewPage() {
   const { fail } = useSignedIn();
@@ -175,7 +181,13 @@ export function ReviewPage() {
               required
               send={(reason) =>
                 act((based_on) =>
-                  decide(ids, { outcome: "rejected", reason, valid_until: null, based_on }),
+                  decide(ids, {
+                    outcome: "rejected",
+                    reason,
+                    valid_until: null,
+                    conditions: [],
+                    based_on,
+                  }),
                 )
               }
               onSaved={saved("Rejected.")}
@@ -250,6 +262,16 @@ export function ReviewPage() {
           )}
         </div>
         <div className="grid min-w-0 content-start gap-14">
+          {review.conditions.length > 0 && (
+            <Conditions
+              conditions={review.conditions}
+              editing={editing?.what === "condition" ? editing.of : undefined}
+              onEdit={editing ? undefined : (of) => edit({ what: "condition", of })}
+              send={(of, body) => completeCondition(id, of, body)}
+              onSaved={saved("Recorded as done.")}
+              onCancel={close}
+            />
+          )}
           {editing?.what === "answers" ? (
             <AnswersForm
               {...form}
@@ -318,6 +340,45 @@ export function ReviewPage() {
                     : "Change the answers"}
                 </button>
               )}
+            </section>
+          )}
+          {review.safeguards.length > 0 && (
+            <section>
+              <h2 className="text-3xl">Safeguards</h2>
+              <p className="mt-2 text-stone">
+                The answers about the EU AI Act decide which ones are asked for. What each one helps
+                to address is our own reading.
+              </p>
+              <ul className="mt-5 border-walnut border-t">
+                {review.safeguards.map((one) => (
+                  <li key={one.id} className="border-walnut border-b py-5">
+                    {editing?.what === "safeguard" && editing.of === one.id ? (
+                      <SafeguardForm
+                        {...form}
+                        saved={one}
+                        send={(value, based_on) =>
+                          setSafeguard(ids, { ...value, control: one.id, based_on })
+                        }
+                        onSaved={saved(`Saved: ${one.name}.`)}
+                      />
+                    ) : (
+                      <>
+                        <SafeguardWords safeguard={one} />
+                        {offers("edit") && (
+                          <button
+                            type="button"
+                            className={linkButton}
+                            aria-label={`${one.status ? "Change" : "Fill in"}: ${one.name}`}
+                            onClick={() => edit({ what: "safeguard", of: one.id })}
+                          >
+                            {one.status ? "Change" : "Fill in"}
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
           <section>
@@ -483,9 +544,11 @@ function Situation({ review }: { review: Review }) {
               <li key={part}>
                 {part === "risks"
                   ? "At least one risk"
-                  : part === "screening"
-                    ? "All questions about the EU AI Act"
-                    : QUESTIONS[part][0]}
+                  : part === "safeguards"
+                    ? safeguardsLeft(review)
+                    : part === "screening"
+                      ? "All questions about the EU AI Act"
+                      : QUESTIONS[part][0]}
               </li>
             ))}
           </ul>
@@ -500,6 +563,11 @@ function Situation({ review }: { review: Review }) {
     </>
   );
 }
+
+const safeguardsLeft = ({ safeguards }: Review) => {
+  const left = safeguards.filter((one) => !one.status).length;
+  return left ? `${left} of ${safeguards.length} safeguards` : "The safeguards";
+};
 
 /** What the level means for the next step. */
 function levelStep({ classification: found }: Review): string {
@@ -599,6 +667,13 @@ function Entry({ step, before }: { step: Step; before?: Step }) {
                   Suggested level: {levelWords(step.content.classification.level)[0]}
                 </p>
                 <Answered answers={step.content.classification.answers} />
+                <ul className="mt-5 border-walnut border-t">
+                  {step.content.safeguards?.map((one) => (
+                    <li key={one.id} className="border-walnut border-b py-5">
+                      <SafeguardWords safeguard={one} />
+                    </li>
+                  ))}
+                </ul>
               </>
             )}
             <ul>

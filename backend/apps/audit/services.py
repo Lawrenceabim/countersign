@@ -40,6 +40,8 @@ class Event(StrEnum):
     REVIEW_RISK_CHANGED = "review.risk_changed"
     REVIEW_RISK_REMOVED = "review.risk_removed"
     REVIEW_SCREENED = "review.screened"
+    REVIEW_SAFEGUARD_SET = "review.safeguard_set"
+    REVIEW_CONDITION_DONE = "review.condition_done"
     REVIEW_CLASSIFIED = "review.classified"
     REVIEW_SUBMITTED = "review.submitted"
     REVIEW_RETURNED = "review.returned"

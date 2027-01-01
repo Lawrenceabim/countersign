@@ -168,6 +168,76 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/conditions:
+    get:
+      operationId: organisations_conditions_list
+      description: The open conditions of all approvals, the most urgent first.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Condition'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/conditions/{condition_id}/done:
+    post:
+      operationId: organisations_conditions_done_create
+      description: Records that a condition is met. It answers with the review.
+      parameters:
+      - in: path
+        name: condition_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Complete'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/invitations:
     get:
       operationId: organisations_invitations_list
@@ -782,6 +852,46 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/safeguards:
+    put:
+      operationId: organisations_reviews_safeguards_update
+      description: Says what is known about one safeguard.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetSafeguard'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/reviews/{review_id}/screening:
     put:
       operationId: organisations_reviews_screening_update
@@ -1370,6 +1480,20 @@ components:
       - read_audit_log
       - manage_members
       type: string
+    AgreedCondition:
+      type: object
+      properties:
+        text:
+          type: string
+        person:
+          type: string
+        due:
+          type: string
+          format: date
+      required:
+      - due
+      - person
+      - text
     Answered:
       type: object
       properties:
@@ -1492,7 +1616,8 @@ components:
       - has_older
     Basis:
       type: object
-      description: What `decide_review` froze. Format 1 had no classification.
+      description: What `decide_review` froze. Format 1 had no classification, safeguards
+        or conditions.
       properties:
         format:
           type: integer
@@ -1522,6 +1647,10 @@ components:
           - string
           - 'null'
           format: date
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgreedCondition'
         decided_by:
           type: string
         decided_at:
@@ -1666,6 +1795,76 @@ components:
       - based_on
       - level
       - reason
+    Complete:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+        url:
+          oneOf:
+          - type: string
+            maxLength: 1000
+            format: uri
+          - type: string
+            maxLength: 0
+      required:
+      - note
+      - url
+    Condition:
+      type: object
+      description: What has to happen after an approval, and what somebody recorded
+        about it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        review_id:
+          type: string
+          format: uuid
+        system_name:
+          type: string
+        text:
+          type: string
+          readOnly: true
+        person:
+          type: string
+        due:
+          type: string
+          format: date
+          readOnly: true
+        done_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          readOnly: true
+        done_by:
+          type:
+          - string
+          - 'null'
+        done_note:
+          type: string
+          readOnly: true
+        done_url:
+          type: string
+          readOnly: true
+        may_complete:
+          type: boolean
+          description: Whether the person who asks can record it as done.
+          readOnly: true
+      required:
+      - done_at
+      - done_note
+      - done_url
+      - due
+      - id
+      - may_complete
+      - person
+      - review_id
+      - system_name
+      - text
     Confirmed:
       type: object
       properties:
@@ -1683,6 +1882,26 @@ components:
       - by
       - level
       - reason
+    ControlEnum:
+      enum:
+      - instructions
+      - oversight
+      - inputs
+      - monitoring
+      - incidents
+      - logs
+      - workers
+      - privacy
+      - informed
+      - rights
+      - registered
+      - chat
+      - marked
+      - literacy
+      - fairness
+      - vendor
+      - retirement
+      type: string
     Decide:
       type: object
       description: '`valid_until` is the last day of an approval. A rejection has
@@ -1701,8 +1920,13 @@ components:
           - string
           - 'null'
           format: date
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/WriteCondition'
       required:
       - based_on
+      - conditions
       - outcome
       - reason
       - valid_until
@@ -1795,6 +2019,19 @@ components:
           type: integer
       required:
       - ended
+    Evidence:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        url:
+          type: string
+          maxLength: 1000
+          format: uri
+      required:
+      - title
+      - url
     Facts:
       type: object
       properties:
@@ -1923,6 +2160,7 @@ components:
       - limits
       - informed
       - screening
+      - safeguards
       - risks
       type: string
     Move:
@@ -2289,10 +2527,20 @@ components:
           - $ref: '#/components/schemas/Classification'
           - type: 'null'
           readOnly: true
+        safeguards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Safeguard'
+          readOnly: true
         decision:
           oneOf:
           - $ref: '#/components/schemas/Decision'
           - type: 'null'
+          readOnly: true
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Condition'
           readOnly: true
         missing:
           type: array
@@ -2306,6 +2554,7 @@ components:
           readOnly: true
       required:
       - classification
+      - conditions
       - created_at
       - decision
       - description
@@ -2320,6 +2569,7 @@ components:
       - owner
       - revision
       - risks
+      - safeguards
       - screening
       - started_by
       - state
@@ -2433,6 +2683,45 @@ components:
           maxItems: 5
       required:
       - roles
+    Safeguard:
+      type: object
+      description: '`helps` names what it helps to address, in our own reading.'
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        help:
+          type: string
+        helps:
+          type: array
+          items:
+            type: string
+        status:
+          oneOf:
+          - $ref: '#/components/schemas/SafeguardStatus'
+          - $ref: '#/components/schemas/NullEnum'
+        note:
+          type: string
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+      required:
+      - evidence
+      - help
+      - helps
+      - id
+      - name
+      - note
+      - status
+    SafeguardStatus:
+      enum:
+      - in_place
+      - planned
+      - missing
+      - not_needed
+      type: string
     Screening:
       type: object
       description: '`based_on` is the revision that was on the person''s screen.'
@@ -2454,7 +2743,7 @@ components:
     Sent:
       type: object
       description: The assessment as it was when somebody sent it. The first ones
-        had no classification.
+        had only answers and risks.
       properties:
         need:
           type: string
@@ -2470,6 +2759,10 @@ components:
             $ref: '#/components/schemas/SentRisk'
         classification:
           $ref: '#/components/schemas/Suggestion'
+        safeguards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Safeguard'
       required:
       - informed
       - limits
@@ -2502,6 +2795,30 @@ components:
           - type: 'null'
       required:
       - user
+    SetSafeguard:
+      type: object
+      description: '`based_on` is the revision that was on the person''s screen.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        control:
+          $ref: '#/components/schemas/ControlEnum'
+        status:
+          $ref: '#/components/schemas/SafeguardStatus'
+        note:
+          type: string
+          maxLength: 2000
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/Evidence'
+      required:
+      - based_on
+      - control
+      - evidence
+      - note
+      - status
     Severity:
       enum:
       - minor
@@ -2538,6 +2855,7 @@ components:
       enum:
       - approved
       - changed
+      - overdue
       - expired
       - rejected
       type: string
@@ -2784,6 +3102,28 @@ components:
       required:
       - based_on
       - note
+    WriteCondition:
+      type: object
+      description: '`control` is the safeguard with the gap, or empty for a condition
+        about something else.'
+      properties:
+        control:
+          type: string
+          maxLength: 40
+        text:
+          type: string
+          maxLength: 500
+        person_id:
+          type: string
+          format: uuid
+        due:
+          type: string
+          format: date
+      required:
+      - control
+      - due
+      - person_id
+      - text
     WriteRisk:
       type: object
       description: '`based_on` is the revision that was on the person''s screen.'

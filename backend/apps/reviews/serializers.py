@@ -1,30 +1,52 @@
 from typing import Any
 
+from django.core.validators import URLValidator
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from apps.classification import rules
+from apps.classification import controls, rules
+from apps.classification.controls import Status
 from apps.classification.rules import Level
 from apps.registry.models import DESCRIPTION, Stage, SystemVersion
 from apps.registry.serializers import OwnerSerializer, VersionSerializer
 from apps.tenancy.models import Membership
 
-from .models import ANSWERS, WRITING, Decision, Kind, Outcome, Review, Risk, Severity, Step
+from .models import (
+    ANSWERS,
+    WRITING,
+    Condition,
+    Decision,
+    Kind,
+    Outcome,
+    Review,
+    Risk,
+    Severity,
+    State,
+    Step,
+)
 from .services import (
     LONGEST_APPROVAL,
+    MOST_CONDITIONS,
     Move,
     Standing,
     confirmed_level,
     digest,
     latest_version,
+    may_complete,
     missing,
     moves,
+    safeguards,
     standing,
 )
 
 LEVELS = [(level.value, level.value) for level in Level]
 CONFIRMED = [pair for pair in LEVELS if pair[0] != Level.UNCLEAR]
+
+STATUSES = [(status.value, status.value) for status in Status]
+
+# In these states, a page shows what was sent and not what the rules say today.
+AS_SENT = (State.IN_REVIEW, State.DECIDED)
 
 RISK = ("harm", "who", "severity", "treatment")
 
@@ -94,8 +116,35 @@ class ClassificationSerializer(SuggestionSerializer):
     duties = DutySerializer(many=True)
 
 
+class WebAddressField(serializers.CharField):
+    """A link that somebody will click. Only the web, and never `javascript:` or a file."""
+
+    def __init__(self, **options: Any) -> None:
+        super().__init__(max_length=1000, **options)
+        self.validators.append(
+            URLValidator(schemes=["http", "https"], message="Use an address with https://.")
+        )
+
+
+class EvidenceSerializer(serializers.Serializer[None]):
+    title = serializers.CharField(max_length=200)
+    url = WebAddressField()
+
+
+class SafeguardSerializer(serializers.Serializer[None]):
+    """`helps` names what it helps to address, in our own reading."""
+
+    id = serializers.CharField()
+    name = serializers.CharField()
+    help = serializers.CharField()
+    helps = serializers.ListField(child=serializers.CharField())
+    status = serializers.ChoiceField(choices=STATUSES, allow_null=True)
+    note = serializers.CharField(allow_blank=True)
+    evidence = EvidenceSerializer(many=True)
+
+
 class SentSerializer(serializers.Serializer[None]):
-    """The assessment as it was when somebody sent it. The first ones had no classification."""
+    """The assessment as it was when somebody sent it. The first ones had only answers and risks."""
 
     need = serializers.CharField()
     oversight = serializers.CharField()
@@ -103,6 +152,7 @@ class SentSerializer(serializers.Serializer[None]):
     informed = serializers.CharField()
     risks = SentRiskSerializer(many=True)
     classification = SuggestionSerializer(required=False)
+    safeguards = SafeguardSerializer(many=True, required=False)
 
 
 class MoveSerializer(serializers.ModelSerializer[Step]):
@@ -157,8 +207,14 @@ class BasisDescriptionSerializer(VersionSerializer):
         read_only_fields = fields  # type: ignore[assignment]
 
 
+class AgreedConditionSerializer(serializers.Serializer[None]):
+    text = serializers.CharField()
+    person = serializers.CharField()
+    due = serializers.DateField()
+
+
 class BasisSerializer(serializers.Serializer[None]):
-    """What `decide_review` froze. Format 1 had no classification."""
+    """What `decide_review` froze. Format 1 had no classification, safeguards or conditions."""
 
     format = serializers.IntegerField()
     organisation = serializers.CharField()
@@ -171,6 +227,7 @@ class BasisSerializer(serializers.Serializer[None]):
     outcome = serializers.ChoiceField(choices=Outcome.choices)
     reason = serializers.CharField()
     valid_until = serializers.DateField(allow_null=True)
+    conditions = AgreedConditionSerializer(many=True, required=False)
     decided_by = serializers.CharField()
     decided_at = serializers.DateTimeField()
 
@@ -190,6 +247,37 @@ class RecordSerializer(DecisionSerializer):
     def get_intact(self, decision: Decision) -> bool:
         """Whether the record still has the fingerprint that it got when it was made."""
         return digest(decision.basis) == decision.digest
+
+
+class ConditionSerializer(serializers.ModelSerializer[Condition]):
+    """What has to happen after an approval, and what somebody recorded about it."""
+
+    review_id = serializers.UUIDField(source="decision.review_id")
+    system_name = serializers.CharField(source="decision.review.system.name")
+    person = serializers.CharField(source="person.name")
+    done_by = serializers.CharField(source="done_by.name", default=None, allow_null=True)
+    may_complete = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Condition
+        fields = (
+            "id",
+            "review_id",
+            "system_name",
+            "text",
+            "person",
+            "due",
+            "done_at",
+            "done_by",
+            "done_note",
+            "done_url",
+            "may_complete",
+        )
+        read_only_fields = fields
+
+    def get_may_complete(self, condition: Condition) -> bool:
+        """Whether the person who asks can record it as done."""
+        return may_complete(self.context["membership"], condition)
 
 
 class ReviewRowSerializer(serializers.ModelSerializer[Review]):
@@ -246,6 +334,8 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
     decision = serializers.SerializerMethodField()
     screening = serializers.SerializerMethodField()
     classification = serializers.SerializerMethodField()
+    safeguards = serializers.SerializerMethodField()
+    conditions = serializers.SerializerMethodField()
     missing = serializers.SerializerMethodField()
     moves = serializers.SerializerMethodField()
 
@@ -267,7 +357,9 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
             "steps",
             "screening",
             "classification",
+            "safeguards",
             "decision",
+            "conditions",
             "missing",
             "moves",
         )
@@ -314,7 +406,7 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
         sent = review.steps.filter(kind=Kind.SUBMITTED).order_by("-number").first()
         confirmed = None
         suggestion = rules.suggestion(review.screening)
-        if sent and review.state not in WRITING:
+        if sent and review.state in AS_SENT:
             # As it was sent, also if the rules have changed since.
             suggestion = (sent.content or {}).get("classification", suggestion)
             confirmed = confirmed_level(review, sent)
@@ -331,10 +423,25 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
             "duties": rules.duty_list(review.screening, level),
         }
 
+    @extend_schema_field(SafeguardSerializer(many=True))
+    def get_safeguards(self, review: Review) -> Any:
+        """Those that the answers ask for. Empty until somebody has answered a question."""
+        if review.state not in AS_SENT:
+            return safeguards(review) if review.screening else []
+        sent = review.steps.filter(kind=Kind.SUBMITTED).order_by("-number").first()
+        return ((sent and sent.content) or {}).get("safeguards", [])
+
+    @extend_schema_field(ConditionSerializer(many=True))
+    def get_conditions(self, review: Review) -> Any:
+        mine = Condition.objects.filter(decision__review=review)
+        found = mine.select_related("person", "done_by", "decision__review__system")
+        rows = found.order_by("due", "created_at", "id")
+        return ConditionSerializer(rows, many=True, context=self.context).data
+
     @extend_schema_field(
         serializers.ListField(
             child=serializers.ChoiceField(
-                choices=[(name, name) for name in (*ANSWERS, "screening", "risks")]
+                choices=[(name, name) for name in (*ANSWERS, "screening", "safeguards", "risks")]
             )
         )
     )
@@ -396,6 +503,32 @@ class ClassifySerializer(BasedOnSerializer):
     reason = serializers.CharField(max_length=2000, allow_blank=True)
 
 
+class SetSafeguardSerializer(BasedOnSerializer):
+    control = serializers.ChoiceField(choices=[(one.id, one.name) for one in controls.CONTROLS])
+    status = serializers.ChoiceField(choices=STATUSES)
+    note = serializers.CharField(max_length=2000, allow_blank=True)
+    evidence = EvidenceSerializer(many=True, max_length=10)  # type: ignore[call-arg]
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["status"] == Status.NOT_NEEDED and not attrs["note"]:
+            raise serializers.ValidationError({"note": ["Say why it isn't needed."]})
+        return attrs
+
+
+class WriteConditionSerializer(serializers.Serializer[None]):
+    """`control` is the safeguard with the gap, or empty for a condition about something else."""
+
+    control = serializers.CharField(max_length=40, allow_blank=True)
+    text = serializers.CharField(max_length=500)
+    person_id = serializers.UUIDField()
+    due = serializers.DateField()
+
+
+class CompleteSerializer(serializers.Serializer[None]):
+    note = serializers.CharField(max_length=2000)
+    url = WebAddressField(allow_blank=True)
+
+
 class WriteRiskSerializer(BasedOnSerializer):
     harm = serializers.CharField(max_length=1000)
     who = serializers.CharField(max_length=300)
@@ -423,6 +556,9 @@ class DecideSerializer(BasedOnSerializer):
     outcome = serializers.ChoiceField(choices=Outcome.choices)
     reason = serializers.CharField(max_length=2000)
     valid_until = serializers.DateField(allow_null=True)
+    conditions = WriteConditionSerializer(  # type: ignore[call-arg]
+        many=True, max_length=MOST_CONDITIONS
+    )
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         until, today = attrs["valid_until"], timezone.now().date()
@@ -437,4 +573,10 @@ class DecideSerializer(BasedOnSerializer):
             problem = "An approval can last two years at most."
         if problem:
             raise serializers.ValidationError({"valid_until": [problem]})
+        if until is None and attrs["conditions"]:
+            raise serializers.ValidationError({"conditions": ["Only an approval has conditions."]})
+        if until and any(not today <= one["due"] <= until for one in attrs["conditions"]):
+            raise serializers.ValidationError(
+                {"conditions": ["Each condition is due from today until the approval ends."]}
+            )
         return attrs

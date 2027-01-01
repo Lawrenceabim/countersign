@@ -8,6 +8,8 @@ import {
   type Question,
   RISK_PARTS,
   type RiskPart,
+  SAFEGUARD,
+  type SafeguardStatus,
   SEVERITY,
   type Severity,
 } from "./reviews";
@@ -96,6 +98,10 @@ export function describe({ event, person, changes }: AuditEvent): string {
       return `wrote in the assessment of ${system}: ${partNames(changes.parts?.[1])}`;
     case "review.screened":
       return `answered the questions about the EU AI Act for ${system}. Suggested level: “${levelName(changes.level?.[1])}”`;
+    case "review.safeguard_set":
+      return `recorded “${changes.control?.[1]}” for ${system} as ${(SAFEGUARD[changes.status?.[1] as SafeguardStatus] ?? String(changes.status?.[1])).toLowerCase()}`;
+    case "review.condition_done":
+      return `recorded a condition of ${system} as done. It was due on ${plainDay(String(changes.due?.[1]))}`;
     case "review.classified":
       return changes.level?.[0] === changes.level?.[1]
         ? `confirmed the EU AI Act level of ${system}: “${levelName(changes.level?.[1])}”`
@@ -116,7 +122,7 @@ export function describe({ event, person, changes }: AuditEvent): string {
       return `withdrew the review of ${system}`;
     case "review.decided":
       return changes.outcome?.[1] === "approved"
-        ? `approved ${system} until ${plainDay(String(changes.valid_until?.[1]))}, as described in version ${changes.version?.[1]}`
+        ? `approved ${system} until ${plainDay(String(changes.valid_until?.[1]))}, as described in version ${changes.version?.[1]}${changes.conditions ? `. Conditions: ${changes.conditions[1]}` : ""}`
         : `rejected ${system}, as described in version ${changes.version?.[1]}`;
     case "account.signed_in":
       return "signed in";

@@ -19,11 +19,13 @@ from apps.registry.services import Outdated
 from apps.tenancy.permissions import Action
 from apps.tenancy.views import OrganisationScopedView
 
-from .models import Decision, Review, Risk, Step
+from .models import Condition, Decision, Review, Risk, Step
 from .serializers import (
     AssessmentSerializer,
     BasedOnSerializer,
     ClassifySerializer,
+    CompleteSerializer,
+    ConditionSerializer,
     DecideSerializer,
     QuestionSerializer,
     RecordSerializer,
@@ -32,6 +34,7 @@ from .serializers import (
     ReviewRowSerializer,
     ReviewSerializer,
     ScreeningSerializer,
+    SetSafeguardSerializer,
     SubmitSerializer,
     WithdrawSerializer,
     WriteRiskSerializer,
@@ -41,10 +44,12 @@ from .services import (
     answer_screening,
     change_risk,
     classify_review,
+    complete_condition,
     decide_review,
     may_start,
     remove_risk,
     return_review,
+    set_safeguard,
     start_review,
     submit_review,
     withdraw_review,
@@ -55,6 +60,7 @@ NOT_THERE = (
     Review.DoesNotExist,
     Risk.DoesNotExist,
     Decision.DoesNotExist,
+    Condition.DoesNotExist,
     AISystem.DoesNotExist,
 )
 
@@ -69,7 +75,7 @@ class ReviewsBase(OrganisationScopedView):
         return (
             Review.objects.filter(organisation_id=self.membership.organisation_id)
             .select_related("system", "started_by", "decision__submission__version")
-            .prefetch_related(Prefetch("steps", steps))
+            .prefetch_related(Prefetch("steps", steps), "decision__conditions")
             .order_by("-created_at", "id")
         )
 
@@ -171,6 +177,39 @@ class ClassificationView(ReviewsBase):
     @extend_schema(request=ClassifySerializer, responses=ReviewSerializer)
     def post(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
         return self.change(classify_review, ClassifySerializer(data=request.data), review_id)
+
+
+class SafeguardsView(ReviewsBase):
+    actions: ClassVar[dict[str, Action]] = {"PUT": Action.VIEW}
+
+    @extend_schema(request=SetSafeguardSerializer, responses=ReviewSerializer)
+    def put(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
+        """Says what is known about one safeguard."""
+        return self.change(set_safeguard, SetSafeguardSerializer(data=request.data), review_id)
+
+
+class ConditionsView(ReviewsBase):
+    actions: ClassVar[dict[str, Action]] = {"GET": Action.VIEW}
+
+    @extend_schema(responses=ConditionSerializer(many=True))
+    def get(self, request: Request, organisation_id: UUID) -> Response:
+        """The open conditions of all approvals, the most urgent first."""
+        found = Condition.objects.filter(organisation_id=organisation_id, done_at=None)
+        rows = found.select_related("person", "decision__review__system").order_by("due", "id")
+        context = {"membership": self.membership}
+        return Response(ConditionSerializer(rows, many=True, context=context).data)
+
+
+class ConditionDoneView(ReviewsBase):
+    actions: ClassVar[dict[str, Action]] = {"POST": Action.VIEW}
+
+    @extend_schema(request=CompleteSerializer, responses=ReviewSerializer)
+    def post(self, request: Request, organisation_id: UUID, condition_id: UUID) -> Response:
+        """Records that a condition is met. It answers with the review."""
+        form = CompleteSerializer(data=request.data)
+        form.is_valid(raise_exception=True)
+        done = complete_condition(self.membership, condition_id, **form.validated_data)
+        return self.answer(done.decision.review_id)
 
 
 class RisksView(ReviewsBase):

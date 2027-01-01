@@ -9,6 +9,7 @@ import {
   levelWords,
   plainDay,
   QUESTIONS,
+  SAFEGUARD,
   SEVERITY,
   standing,
 } from "../api/reviews";
@@ -84,6 +85,23 @@ function Paper({ record: { basis, digest } }: { record: DecisionRecord }) {
         {basis.valid_until ? `Approved until ${plainDay(basis.valid_until)}.` : "Rejected."}
       </p>
       <p className="mt-3 whitespace-pre-line break-words text-lg leading-relaxed">{basis.reason}</p>
+      {!!basis.conditions?.length && (
+        <Part title="On these conditions">
+          <ol className="border-ink/25 border-t">
+            {basis.conditions.map((one) => (
+              <li
+                key={one.text + one.due}
+                className="break-inside-avoid border-ink/25 border-b py-2.5"
+              >
+                <p className="break-words font-semibold">{one.text}</p>
+                <p className="break-words">
+                  {one.person}, until {plainDay(one.due)}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </Part>
+      )}
       <div className="mt-9 grid gap-7 sm:grid-cols-2 print:grid-cols-2">
         <Signature name={basis.submitted_by}>
           Sent it for review, {at(basis.submitted_at)}
@@ -111,6 +129,33 @@ function Paper({ record: { basis, digest } }: { record: DecisionRecord }) {
         <Lines lines={ALL_QUESTIONS.map((one): Line => [QUESTIONS[one][0], assessment[one]])} />
       </Part>
       {basis.classification && <ActPart found={basis.classification} />}
+      {!!assessment.safeguards?.length && (
+        <Part title="Safeguards">
+          <ul className="border-ink/25 border-t">
+            {assessment.safeguards.map((one) => (
+              <li key={one.id} className="break-inside-avoid border-ink/25 border-b py-3">
+                <p>
+                  <strong className="font-semibold">{one.name}:</strong>{" "}
+                  {one.status && SAFEGUARD[one.status].toLowerCase()}
+                </p>
+                <p className="whitespace-pre-line break-words">{one.note}</p>
+                {one.status === "in_place" && one.evidence.length === 0 && (
+                  <p className="text-[15px]">No evidence provided</p>
+                )}
+                {one.evidence.map(({ title, url }) => (
+                  <p key={title + url} className="break-words text-[15px]">
+                    Evidence: {title},{" "}
+                    <a href={url} rel="noreferrer" className="break-all underline">
+                      {url}
+                    </a>
+                  </p>
+                ))}
+                <p className="text-[15px]">Helps address: {one.helps.join("; ")}</p>
+              </li>
+            ))}
+          </ul>
+        </Part>
+      )}
       <Part title="Risks">
         <ol className="border-ink/25 border-t">
           {assessment.risks.map((risk, i) => (

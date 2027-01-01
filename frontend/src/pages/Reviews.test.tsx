@@ -10,6 +10,7 @@ const ONE = "organisations/o1/reviews/r1";
 const PAGE = "/organisations/o1/reviews/r1";
 const signedIn: Record<string, Answer> = {
   "GET session": [200, { user: { id: "u1", email: "ada@example.com", name: "Ada" } }],
+  "GET organisations/o1/members": [200, []],
   "GET organisations": [
     200,
     [{ id: "o1", name: "Northwind", roles: ["contributor"], allowed_actions: ["view"] }],
@@ -50,6 +51,8 @@ const DRAFT: Review = {
   steps: [],
   screening: {},
   classification: null,
+  safeguards: [],
+  conditions: [],
   decision: null,
   missing: [],
   moves: ["edit", "submit", "withdraw"],
@@ -299,7 +302,13 @@ describe("deciding", () => {
     press("Approve");
     await screen.findByText("Approved until 1 January 2028");
     expect(sent(fetch, "POST")).toEqual([
-      { based_on: 3, outcome: "approved", reason: "People decide.", valid_until: "2028-01-01" },
+      {
+        based_on: 3,
+        outcome: "approved",
+        reason: "People decide.",
+        valid_until: "2028-01-01",
+        conditions: [],
+      },
     ]);
     screen.getByRole("link", { name: "Open the decision record" });
   });
@@ -391,7 +400,7 @@ describe("the overview", () => {
     decision,
   });
   const words = (all: SystemRow[], rows: ReviewRow[]) =>
-    attention(all, rows, TODAY).map((group) => [
+    attention(all, rows, [], TODAY).map((group) => [
       group.title,
       ...group.items.map((item) => `${item.name}: ${item.words}`),
     ]);
@@ -443,6 +452,7 @@ describe("the overview", () => {
     api({
       ...signedIn,
       "GET organisations/o1/systems": [200, [system("s1", { name: "Scout" })]],
+      "GET organisations/o1/conditions": [200, []],
       "GET organisations/o1/reviews": [200, []],
     });
     show("/organisations/o1");

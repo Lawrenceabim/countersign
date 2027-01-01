@@ -79,6 +79,8 @@ const REVIEW: Review = {
   steps: [],
   screening: {},
   classification: null,
+  safeguards: [],
+  conditions: [],
   decision: null,
   missing: ["screening"],
   moves: ["edit"],

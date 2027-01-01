@@ -53,6 +53,8 @@ class Review(TenantOwned):
     # The answers to the questions in apps/classification/rules.py. The default is in the database
     # too, because the old version of the server still runs while this one is being deployed.
     screening = models.JSONField(default=dict, db_default=models.Value({}, models.JSONField()))
+    # For each safeguard, by its id in apps/classification/controls.py: status, note and evidence.
+    safeguards = models.JSONField(default=dict, db_default=models.Value({}, models.JSONField()))
 
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [
@@ -227,6 +229,8 @@ class Decision(TenantOwned):
 
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [
+            # So that a condition can only point to a decision of its own organisation.
+            models.UniqueConstraint(fields=["organisation", "id"], name="decision_org_id"),
             models.CheckConstraint(
                 condition=~models.Q(decided_by=models.F("submitted_by")),
                 name="decision_not_by_submitter",
@@ -247,3 +251,38 @@ class Decision(TenantOwned):
 
     def __str__(self) -> str:
         return f"{self.review_id} {self.outcome}"
+
+
+class Condition(TenantOwned):
+    """Something that has to happen after an approval. Only `done_*` changes, and only once."""
+
+    decision = models.ForeignKey(
+        Decision, on_delete=models.PROTECT, related_name="conditions", db_constraint=False
+    )
+    # The safeguard that is missing, or empty for a condition about something else.
+    control = models.CharField(max_length=40, blank=True)
+    text = models.CharField(max_length=500)
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    due = models.DateField()
+    done_at = models.DateTimeField(null=True)
+    done_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    done_note = models.TextField(max_length=2000, blank=True)
+    done_url = models.CharField(max_length=1000, blank=True)
+
+    class Meta:
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    done_at__isnull=True, done_by__isnull=True, done_note="", done_url=""
+                )
+                | (
+                    models.Q(done_at__isnull=False, done_by__isnull=False) & ~models.Q(done_note="")
+                ),
+                name="condition_done_is_complete",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.text

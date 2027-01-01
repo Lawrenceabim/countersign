@@ -12,7 +12,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.services import Event, record
-from apps.classification import rules
+from apps.classification import controls, rules
+from apps.classification.controls import GAPS
 from apps.classification.rules import Level
 from apps.registry.models import DESCRIPTION, AISystem, Stage, SystemVersion
 from apps.registry.services import Outdated, lock_system
@@ -25,6 +26,7 @@ from .models import (
     OPEN,
     WRITING,
     Classification,
+    Condition,
     Decision,
     Kind,
     Outcome,
@@ -35,6 +37,7 @@ from .models import (
 )
 
 MOST_RISKS = 50
+MOST_CONDITIONS = 30
 # Without a limit, somebody would approve a system until 2099, and nobody would look at it again.
 LONGEST_APPROVAL = timedelta(days=2 * 366)
 
@@ -120,6 +123,13 @@ def _obstacle(actor: Membership, review: Review, move: Move) -> Refused | None:
         return Refused("not_classified", "A reviewer has to confirm the EU AI Act level first.")
     if confirmed.level == Level.PROHIBITED:
         return Refused("prohibited", "A reviewer found that this is a prohibited practice.")
+    known = {one["id"] for one in content["safeguards"]}
+    if any(one.id not in known for one in controls.needed(review.screening, confirmed.level)):
+        return Refused(
+            "safeguards_missing",
+            "The confirmed level asks for more safeguards than the owner wrote about. Ask for "
+            "changes, so that the owner adds them.",
+        )
     return None
 
 
@@ -146,7 +156,27 @@ def missing(review: Review) -> list[str]:
     empty = [name for name in ANSWERS if not getattr(review, name)]
     if rules.unanswered(review.screening):
         empty.append("screening")
+    if any(one["status"] is None for one in safeguards(review)):
+        empty.append("safeguards")
     return empty if review.risks.exists() else [*empty, "risks"]
+
+
+def safeguards(review: Review) -> list[dict[str, Any]]:
+    """What is known about each safeguard that this review needs. `status` is None if nothing is."""
+    # If a reviewer once found a stricter level than the rules, its safeguards count.
+    confirmed = Classification.objects.filter(review=review).order_by("-created_at", "-id").first()
+    level = controls.strictest(review.screening, confirmed.level if confirmed else None)
+    empty: dict[str, Any] = {"status": None, "note": "", "evidence": []}
+    return [
+        {
+            "id": one.id,
+            "name": one.name,
+            "help": one.help,
+            "helps": controls.helps(one),
+            **review.safeguards.get(one.id, empty),
+        }
+        for one in controls.needed(review.screening, level)
+    ]
 
 
 def latest_version(system: AISystem) -> SystemVersion:
@@ -224,8 +254,32 @@ def start_review(actor: Membership, system_id: UUID) -> Review:
     review = Review.objects.create(
         organisation_id=actor.organisation_id, system=system, started_by_id=actor.user_id
     )
+    _carry_over(review)
     _record(Event.REVIEW_STARTED, actor, review)
     return review
+
+
+def _carry_over(review: Review) -> None:
+    """A second review starts with what the last one said. The owner changes what is different."""
+    others = Review.objects.filter(system=review.system).exclude(pk=review.pk)
+    last = others.order_by("-created_at", "-id").first()
+    if last is None:
+        return
+    for name in (*ANSWERS, "safeguards"):
+        setattr(review, name, getattr(last, name))
+    # The questions may have changed since.
+    if not rules.problem(last.screening):
+        review.screening = rules.tidy(last.screening)
+    review.save()
+    for risk in last.risks.order_by("created_at", "id"):
+        Risk.objects.create(
+            organisation_id=review.organisation_id,
+            review=review,
+            harm=risk.harm,
+            who=risk.who,
+            severity=risk.severity,
+            treatment=risk.treatment,
+        )
 
 
 @transaction.atomic
@@ -249,6 +303,32 @@ def answer_screening(
         _record(
             Event.REVIEW_SCREENED, actor, review, level=(None, rules.classify(answers).level.value)
         )
+
+
+@transaction.atomic
+def set_safeguard(
+    actor: Membership,
+    review_id: UUID,
+    *,
+    based_on: int,
+    control: str,
+    status: str,
+    note: str,
+    evidence: list[dict[str, str]],
+) -> None:
+    review = _begin(actor, review_id, Move.EDIT, based_on)
+    before = review.safeguards.get(control)
+    after = {"status": status, "note": note, "evidence": evidence}
+    if after == before:
+        return
+    _save(review, safeguards={**review.safeguards, control: after})
+    _record(
+        Event.REVIEW_SAFEGUARD_SET,
+        actor,
+        review,
+        control=(None, controls.BY_ID[control].name),
+        status=(before and before["status"], status),
+    )
 
 
 @transaction.atomic
@@ -301,13 +381,17 @@ def submit_review(actor: Membership, review_id: UUID, *, based_on: int, version:
     if latest.number != version:
         raise Outdated
     if missing(review):
-        raise Refused("incomplete", "Answer every question and add at least one risk first.")
+        raise Refused(
+            "incomplete",
+            "Answer every question, fill in every safeguard and add at least one risk first.",
+        )
     risks = review.risks.order_by("created_at", "id")
     content = {
         **{name: getattr(review, name) for name in ANSWERS},
         "risks": list(risks.values("harm", "who", "severity", "treatment")),
         # As text, and with the rules that gave it. The rules will change, and this may not.
         "classification": rules.suggestion(review.screening),
+        "safeguards": safeguards(review),
     }
     _step(actor, review, Kind.SUBMITTED, latest, content=content)
     _save(review, state=State.IN_REVIEW)
@@ -389,13 +473,18 @@ def decide_review(
     outcome: str,
     reason: str,
     valid_until: date | None,
+    conditions: list[dict[str, Any]],
 ) -> None:
+    """Each condition has `control`, `text`, `person_id` (a member) and `due`."""
     approved = outcome == Outcome.APPROVED
     review = _begin(actor, review_id, Move.APPROVE if approved else Move.REJECT, based_on)
     system = review.system
     sent, content = _sent(review)
     version = sent.version
     now = timezone.now()
+    people = _people_for(actor, conditions)
+    if approved:
+        _check_gaps(content["safeguards"], conditions)
     basis = {
         # Goes up if the form of the basis changes, so that old records stay readable.
         "format": 2,
@@ -412,7 +501,9 @@ def decide_review(
             "created_by": version.created_by.name,
             **{part: getattr(version, part) for part in DESCRIPTION},
         },
-        "assessment": {key: content[key] for key in (*ANSWERS, "risks")},
+        "assessment": {
+            key: content[key] for key in (*ANSWERS, "risks", "safeguards") if key in content
+        },
         # None if a system was rejected before a reviewer looked at this.
         "classification": _confirmed(review, sent),
         "submitted_by": sent.by.name,
@@ -420,10 +511,18 @@ def decide_review(
         "outcome": outcome,
         "reason": reason,
         "valid_until": valid_until and valid_until.isoformat(),
+        "conditions": [
+            {
+                "text": one["text"],
+                "person": people[one["person_id"]].user.name,
+                "due": one["due"].isoformat(),
+            }
+            for one in conditions
+        ],
         "decided_by": actor.user.name,
         "decided_at": now.isoformat(),
     }
-    Decision.objects.create(
+    decision = Decision.objects.create(
         organisation_id=actor.organisation_id,
         review=review,
         submission=sent,
@@ -435,6 +534,15 @@ def decide_review(
         basis=basis,
         digest=digest(basis),
     )
+    for one in conditions:
+        Condition.objects.create(
+            organisation_id=actor.organisation_id,
+            decision=decision,
+            control=one["control"],
+            text=one["text"],
+            person_id=people[one["person_id"]].user_id,
+            due=one["due"],
+        )
     _step(actor, review, Kind.DECIDED, version)
     _save(review, state=State.DECIDED)
     _record(
@@ -444,7 +552,52 @@ def decide_review(
         outcome=(None, outcome),
         version=(None, version.number),
         valid_until=(None, basis["valid_until"]) if approved else None,
+        conditions=(None, len(conditions)) if conditions else None,
     )
+
+
+def _people_for(actor: Membership, conditions: list[dict[str, Any]]) -> dict[UUID, Membership]:
+    wanted = {one["person_id"] for one in conditions}
+    mine = Membership.objects.filter(organisation_id=actor.organisation_id, pk__in=wanted)
+    people = {member.pk: member for member in mine.select_related("user")}
+    if wanted - set(people):
+        raise Refused("not_a_member", "Only a member can be responsible for a condition.")
+    return people
+
+
+def _check_gaps(known: list[dict[str, Any]], conditions: list[dict[str, Any]]) -> None:
+    """An approver may accept a gap for a while, but never without saying who closes it."""
+    covered = {one["control"] for one in conditions}
+    open_gaps = [one["name"] for one in known if one["status"] in GAPS and one["id"] not in covered]
+    if open_gaps:
+        names = ", ".join(f"“{name}”" for name in open_gaps)
+        raise Refused("gap_without_condition", f"Add a condition for each gap: {names}.")
+
+
+def may_complete(actor: Membership, condition: Condition) -> bool:
+    """The person it was given to, or a reviewer, because people leave."""
+    if condition.done_at:
+        return False
+    mine = condition.person_id == actor.user_id and may(Action.VIEW, actor.roles)
+    return mine or may(Action.CONFIRM_CLASSIFICATION, actor.roles)
+
+
+@transaction.atomic
+def complete_condition(actor: Membership, condition_id: UUID, *, note: str, url: str) -> Condition:
+    mine = Condition.objects.filter(organisation_id=actor.organisation_id)
+    condition = mine.select_for_update().get(pk=condition_id)
+    if condition.done_at:
+        raise Refused("already_done", "Somebody has already recorded this as done.")
+    if not may_complete(actor, condition):
+        raise PermissionDenied("Only the responsible person or a reviewer can do this.")
+    condition.done_at = timezone.now()
+    condition.done_by_id = actor.user_id
+    condition.done_note = note
+    condition.done_url = url
+    condition.save(update_fields=["done_at", "done_by", "done_note", "done_url"])
+    review = condition.decision.review
+    _record(Event.REVIEW_CONDITION_DONE, actor, review, due=(None, condition.due.isoformat()))
+    return condition
 
 
 class Standing(StrEnum):
@@ -453,6 +606,8 @@ class Standing(StrEnum):
     APPROVED = "approved"
     # The approval was about an older description. Somebody has to look at it again.
     CHANGED = "changed"
+    # A condition wasn't met in time.
+    OVERDUE = "overdue"
     EXPIRED = "expired"
     REJECTED = "rejected"
 
@@ -465,4 +620,7 @@ def standing(decision: Decision, latest: int) -> Standing:
         return Standing.EXPIRED
     if decision.basis["description"]["number"] != latest:
         return Standing.CHANGED
+    today = timezone.now().date()
+    if any(one.done_at is None and one.due < today for one in decision.conditions.all()):
+        return Standing.OVERDUE
     return Standing.APPROVED
