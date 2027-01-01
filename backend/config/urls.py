@@ -11,6 +11,7 @@ urlpatterns = [
     path("api/v1/", include("apps.tenancy.urls")),
     path("api/v1/", include("apps.audit.urls")),
     path("api/v1/", include("apps.registry.urls")),
+    path("api/v1/", include("apps.reviews.urls")),
 ]
 
 handler400 = "apps.core.errors.bad_request"

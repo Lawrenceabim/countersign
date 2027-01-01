@@ -13,6 +13,7 @@ import { OrganisationContext, SignedInContext, useSignedIn } from "./signedIn";
 /** The pages of an organisation, in the order of the menu, and who may see them. */
 const PAGES: { name: string; address: string; needs: Organisation["allowed_actions"][number] }[] = [
   { name: "AI systems", address: "systems", needs: "view" },
+  { name: "Reviews", address: "reviews", needs: "view" },
   { name: "Members", address: "members", needs: "view" },
   { name: "Audit log", address: "audit-log", needs: "read_audit_log" },
 ];
@@ -73,7 +74,7 @@ function Frame({ user, end }: { user: User; end: () => void }) {
           {current && (
             <nav
               aria-label={current.name}
-              className="order-last flex w-full gap-7 overflow-x-auto md:order-none md:w-auto"
+              className="order-last flex w-full gap-4 overflow-x-auto text-[15px] md:order-none md:w-auto md:gap-7 md:text-base"
             >
               {PAGES.filter((page) => current.allowed_actions.includes(page.needs)).map((page) => (
                 <NavLink

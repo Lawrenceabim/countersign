@@ -1,0 +1,29 @@
+from django.urls import path
+
+from .views import (
+    AssessmentView,
+    ReturnView,
+    ReviewsView,
+    ReviewView,
+    RisksView,
+    RiskView,
+    SubmitView,
+    SystemReviewsView,
+    WithdrawView,
+)
+
+_ALL = "organisations/<uuid:organisation_id>/reviews"
+_ONE = f"{_ALL}/<uuid:review_id>"
+_SYSTEM = "organisations/<uuid:organisation_id>/systems/<uuid:system_id>"
+
+urlpatterns = [
+    path(_ALL, ReviewsView.as_view(), name="reviews"),
+    path(f"{_SYSTEM}/reviews", SystemReviewsView.as_view(), name="system-reviews"),
+    path(_ONE, ReviewView.as_view(), name="review"),
+    path(f"{_ONE}/assessment", AssessmentView.as_view(), name="review-assessment"),
+    path(f"{_ONE}/risks", RisksView.as_view(), name="review-risks"),
+    path(f"{_ONE}/risks/<uuid:risk_id>", RiskView.as_view(), name="review-risk"),
+    path(f"{_ONE}/submit", SubmitView.as_view(), name="review-submit"),
+    path(f"{_ONE}/return", ReturnView.as_view(), name="review-return"),
+    path(f"{_ONE}/withdraw", WithdrawView.as_view(), name="review-withdraw"),
+]

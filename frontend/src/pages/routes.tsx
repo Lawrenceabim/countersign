@@ -7,6 +7,8 @@ import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
 import { OrganisationsPage } from "./OrganisationsPage";
 import { RegisterSystemPage } from "./RegisterSystemPage";
+import { ReviewPage } from "./ReviewPage";
+import { ReviewsPage } from "./ReviewsPage";
 import { StartPage } from "./StartPage";
 import { SystemPage } from "./SystemPage";
 import { SystemsPage } from "./SystemsPage";
@@ -25,6 +27,8 @@ export function Pages() {
           <Route path="systems" element={<SystemsPage />} />
           <Route path="systems/new" element={<RegisterSystemPage />} />
           <Route path="systems/:systemId" element={<SystemPage />} />
+          <Route path="reviews" element={<ReviewsPage />} />
+          <Route path="reviews/:reviewId" element={<ReviewPage />} />
           <Route path="members" element={<MembersPage />} />
           <Route path="audit-log" element={<AuditLogPage />} />
         </Route>

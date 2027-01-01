@@ -1,5 +1,13 @@
 import { call } from "./client";
 import { ROLES, type Role, roleNames } from "./organisations";
+import {
+  QUESTIONS,
+  type Question,
+  RISK_PARTS,
+  type RiskPart,
+  SEVERITY,
+  type Severity,
+} from "./reviews";
 import type { components } from "./schema";
 import { PARTS, type Part, STAGES, type Stage } from "./systems";
 
@@ -14,10 +22,18 @@ export const auditEvents = (organisation_id: string, before?: string) =>
 
 type Changes = AuditEvent["changes"];
 
+const labels: Record<string, readonly [string, string]> = {
+  ...PARTS,
+  ...QUESTIONS,
+  ...RISK_PARTS,
+} satisfies Record<Part | Question | RiskPart, readonly [string, string]>;
 const partNames = (parts: unknown) =>
   Array.isArray(parts)
-    ? parts.map((part) => PARTS[part as Part]?.[0].toLowerCase() ?? part).join(", ")
+    ? parts.map((part) => labels[part]?.[0].toLowerCase() ?? part).join(", ")
     : "";
+
+const severityName = (severity: unknown) =>
+  (SEVERITY[severity as Severity]?.[0] ?? String(severity)).toLowerCase();
 
 const stageName = (stage: unknown) => STAGES[stage as Stage] ?? String(stage);
 
@@ -68,6 +84,24 @@ export function describe({ event, person, changes }: AuditEvent): string {
         : `left ${system} without an owner. Before, it was ${changes.owner?.[0]}`;
     case "system.described":
       return `saved version ${changes.version?.[1]} of ${system}. Changed: ${partNames(changes.parts?.[1])}`;
+    case "review.started":
+      return `started a review of ${system}`;
+    case "review.assessed":
+      return `wrote in the assessment of ${system}: ${partNames(changes.parts?.[1])}`;
+    case "review.risk_added":
+      return `added a ${severityName(changes.severity?.[1])} risk to the review of ${system}`;
+    case "review.risk_changed":
+      return changes.severity
+        ? `changed a risk of ${system} from ${severityName(changes.severity[0])} to ${severityName(changes.severity[1])}`
+        : `reworded a risk of ${system}: ${partNames(changes.parts?.[1])}`;
+    case "review.risk_removed":
+      return `removed a ${severityName(changes.severity?.[0])} risk from the review of ${system}`;
+    case "review.submitted":
+      return `sent ${system} for review, as described in version ${changes.version?.[1]}`;
+    case "review.returned":
+      return `asked for changes in the review of ${system}`;
+    case "review.withdrawn":
+      return `withdrew the review of ${system}`;
     case "account.signed_in":
       return "signed in";
     case "account.password_changed":

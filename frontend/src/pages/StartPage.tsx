@@ -34,13 +34,14 @@ function Chapter({
 
 const NOW = [
   ["A register of AI systems", "What each one does, who supplies it, and who looks after it."],
+  ["Written reviews", "What could go wrong, for whom, and questions from a second person."],
   ["A history you can trust", "Every change of a description is a new version. Old ones stay."],
   ["People with clear roles", "Five roles decide who may do what, and who may only read."],
   ["An audit log", "Who did what and when. Nobody can edit or delete an entry."],
   ["Separate organisations", "The database itself keeps them apart, not only the program."],
 ] as const;
 const NEXT = [
-  ["Reviews and approvals", "Someone else decides, and the decision keeps what it was based on."],
+  ["Approvals", "Someone else decides, and the decision keeps what it was based on."],
   ["EU AI Act levels", "Guided questions. A person confirms every answer, never an AI."],
   ["Safeguards and evidence", "Each safeguard points to the document that proves it."],
   ["Reopened decisions", "When a fact changes, the approvals that relied on it open again."],

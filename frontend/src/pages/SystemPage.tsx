@@ -1,4 +1,4 @@
-import { type ReactNode, type SubmitEvent, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { ApiError } from "../api/client";
 import {
@@ -15,9 +15,11 @@ import {
   type System,
   type Version,
 } from "../api/systems";
+import { EditForm, Fact } from "../components/editing";
 import { Field, FormMessage, linkButton, primaryButton } from "../components/form";
 import { Notice } from "../components/Layout";
 import { PageHeading } from "../components/PageHeading";
+import { SystemReviews } from "../components/SystemReviews";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
 import { DescriptionFields, FactsFields, OwnerField } from "../components/systemFields";
 
@@ -130,6 +132,7 @@ export function SystemPage() {
               )}
             </section>
           )}
+          <SystemReviews system={system} busy={editing !== undefined} />
         </div>
         <div className="grid min-w-0 content-start gap-14">
           {editing === "description" ? (
@@ -180,17 +183,6 @@ export function SystemPage() {
         </div>
       </div>
     </>
-  );
-}
-
-function Fact({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-x-6 gap-y-1 border-walnut border-b py-4 sm:grid-cols-[10rem_1fr]">
-      <dt className="text-stone">{name}</dt>
-      <dd className="whitespace-pre-line break-words">
-        {children || <span className="text-copper">Not recorded</span>}
-      </dd>
-    </div>
   );
 }
 
@@ -246,59 +238,6 @@ function Changes({ from, to }: { from: Version; to: Version }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-/** A form in place of what it changes. It stays open, with everything typed, if saving fails. */
-function EditForm({
-  title,
-  save,
-  onSaved,
-  onCancel,
-  children,
-}: {
-  title: string;
-  save: () => Promise<System>;
-  onSaved: (system: System) => void;
-  onCancel: () => void;
-  children: (error?: ApiError) => ReactNode;
-}) {
-  const { fail } = useSignedIn();
-  const [busy, setBusy] = useState(false);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
-  const [error, setError] = useState<ApiError>();
-
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError(undefined);
-    try {
-      onSaved(await save());
-    } catch (reason) {
-      setError(fail(reason));
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} aria-label={title} className="grid gap-6 bg-night p-5 sm:p-7">
-      <div>
-        <h2 ref={heading} tabIndex={-1} className="mb-2 text-3xl outline-none">
-          {title}
-        </h2>
-        <FormMessage>{error?.message}</FormMessage>
-      </div>
-      {children(error)}
-      <div className="flex flex-wrap items-center gap-8">
-        <button type="submit" className={primaryButton} disabled={busy}>
-          {busy ? "Saving…" : "Save"}
-        </button>
-        <button type="button" className={linkButton} onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
   );
 }
 

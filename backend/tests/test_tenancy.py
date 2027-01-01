@@ -70,7 +70,14 @@ def routes(patterns: Any = None, start: str = "/") -> Iterator[str]:
 
 
 def fill(route: str, **ids: Any) -> str:
-    for part in ("organisation_id", "member_id", "invitation_id", "system_id"):
+    for part in (
+        "organisation_id",
+        "member_id",
+        "invitation_id",
+        "system_id",
+        "review_id",
+        "risk_id",
+    ):
         route = route.replace(f"<uuid:{part}>", str(ids.get(part, uuid4())))
     assert "<" not in route, f"Teach this test about the new part in {route}"
     return route

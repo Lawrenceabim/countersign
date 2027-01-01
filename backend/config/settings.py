@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "apps.tenancy",
     "apps.audit",
     "apps.registry",
+    "apps.reviews",
 ]
 
 MIDDLEWARE = [
@@ -119,6 +120,10 @@ SPECTACULAR_SETTINGS = {
         "Answering": ["ok", "unavailable"],
         "Role": "apps.tenancy.permissions.Role.choices",
         "Action": "apps.tenancy.serializers.ACTIONS",
+        "Stage": "apps.registry.models.Stage.choices",
+        "ReviewState": "apps.reviews.models.State.choices",
+        "StepKind": "apps.reviews.models.Kind.choices",
+        "Severity": "apps.reviews.models.Severity.choices",
     },
     "POSTPROCESSING_HOOKS": [
         "drf_spectacular.hooks.postprocess_schema_enums",
