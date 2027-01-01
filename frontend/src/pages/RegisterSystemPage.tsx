@@ -2,6 +2,7 @@ import { type SubmitEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { ApiError } from "../api/client";
 import { type Description, type Facts, register } from "../api/systems";
+import { Parts } from "../components/Art";
 import { FormMessage, linkButton, primaryButton } from "../components/form";
 import { Notice } from "../components/Layout";
 import { PageHeading } from "../components/PageHeading";
@@ -48,26 +49,29 @@ export function RegisterSystemPage() {
         Write down what you know. You can leave everything except the name and the purpose empty,
         and add it later.
       </p>
-      <form onSubmit={submit} className="mt-10 max-w-2xl">
-        <FormMessage>{error?.message}</FormMessage>
-        <fieldset className="mt-4 grid gap-7">
-          <legend className="mb-5 font-display text-3xl">The system</legend>
-          <FactsFields value={facts} error={error} onChange={setFacts} />
-          <OwnerField value={owner} onChange={setOwner} startWithMe />
-        </fieldset>
-        <fieldset className="mt-14 grid gap-7">
-          <legend className="mb-5 font-display text-3xl">What it is and does</legend>
-          <DescriptionFields value={description} error={error} onChange={setDescription} />
-        </fieldset>
-        <div className="mt-10 flex flex-wrap items-center gap-8">
-          <button type="submit" className={primaryButton} disabled={busy}>
-            {busy ? "Saving…" : "Register"}
-          </button>
-          <Link to=".." relative="path" className={linkButton}>
-            Cancel
-          </Link>
-        </div>
-      </form>
+      <div className="mt-8 grid gap-10 lg:grid-cols-[1.4fr_1fr]">
+        <form onSubmit={submit} className="max-w-2xl">
+          <FormMessage>{error?.message}</FormMessage>
+          <fieldset className="mt-4 grid gap-7">
+            <legend className="mb-5 font-display text-3xl">The system</legend>
+            <FactsFields value={facts} error={error} onChange={setFacts} />
+            <OwnerField value={owner} onChange={setOwner} startWithMe />
+          </fieldset>
+          <fieldset className="mt-14 grid gap-7">
+            <legend className="mb-5 font-display text-3xl">What it is and does</legend>
+            <DescriptionFields value={description} error={error} onChange={setDescription} />
+          </fieldset>
+          <div className="mt-10 flex flex-wrap items-center gap-8">
+            <button type="submit" className={primaryButton} disabled={busy}>
+              {busy ? "Saving…" : "Register"}
+            </button>
+            <Link to=".." relative="path" className={linkButton}>
+              Cancel
+            </Link>
+          </div>
+        </form>
+        <Parts />
+      </div>
     </>
   );
 }

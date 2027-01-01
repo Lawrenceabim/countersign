@@ -20,7 +20,11 @@ export function PageHeading({ children, above }: { children: string; above?: str
   return (
     <>
       {above && <p className="mb-1 text-lg text-stone">{above}</p>}
-      <h1 ref={heading} tabIndex={-1} className="text-[clamp(2.2rem,4vw,3.2rem)] outline-none">
+      <h1
+        ref={heading}
+        tabIndex={-1}
+        className="break-words text-[clamp(2.2rem,4vw,3.2rem)] outline-none lg:max-w-[42rem]"
+      >
         {children}
       </h1>
     </>

@@ -11,6 +11,7 @@ import {
   standing,
 } from "../api/reviews";
 import { type SystemRow, systems } from "../api/systems";
+import { Filler } from "../components/Art";
 import { FormMessage, linkButton } from "../components/form";
 import { PageHeading } from "../components/PageHeading";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
@@ -123,8 +124,8 @@ export function OverviewPage() {
       <div className="mt-6">
         <FormMessage>{message}</FormMessage>
       </div>
-      <div className="grid gap-14 lg:grid-cols-[1.7fr_1fr] lg:gap-20">
-        <div className="grid min-w-0 content-start gap-12">
+      <div className={`grid gap-14 ${logs ? "lg:grid-cols-[1.7fr_1fr] lg:gap-20" : ""}`}>
+        <div className="flex min-w-0 flex-col gap-10">
           {groups?.length === 0 && (
             <p className="mt-2 max-w-[52ch] text-lg text-stone">
               {found?.all.length === 0 ? (
@@ -145,7 +146,7 @@ export function OverviewPage() {
               {items.map((item) => (
                 <li
                   key={item.key}
-                  className="relative grid gap-x-8 gap-y-1 border-walnut border-b py-4 hover:bg-walnut/40 sm:grid-cols-[1.2fr_1fr] sm:items-baseline"
+                  className="relative grid gap-x-8 gap-y-1 border-walnut border-b py-4 hover:bg-walnut/40 sm:grid-cols-[1fr_1.4fr] sm:items-baseline"
                 >
                   <Link
                     to={item.to}
@@ -159,6 +160,7 @@ export function OverviewPage() {
               ))}
             </Group>
           ))}
+          {events && <Filler name="scales" />}
         </div>
         {events && (
           <section aria-label="Latest entries" className="min-w-0">

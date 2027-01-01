@@ -4,6 +4,7 @@ import { signOut, type User } from "../api/account";
 import { asApiError } from "../api/client";
 import { myOrganisations, type Organisation } from "../api/organisations";
 import { AccountMenu } from "./AccountMenu";
+import { Band, type BandName, Hall } from "./Art";
 import { Copyright } from "./Copyright";
 import { linkButton } from "./form";
 import { Logo } from "./Logo";
@@ -12,12 +13,17 @@ import { LoadFailed, SessionGate } from "./SessionGate";
 import { OrganisationContext, SignedInContext, useSignedIn } from "./signedIn";
 
 /** The pages of an organisation, in the order of the menu, and who may see them. */
-const PAGES: { name: string; address: string; needs: Organisation["allowed_actions"][number] }[] = [
-  { name: "Overview", address: "overview", needs: "view" },
-  { name: "AI systems", address: "systems", needs: "view" },
-  { name: "Reviews", address: "reviews", needs: "view" },
-  { name: "Members", address: "members", needs: "view" },
-  { name: "Audit log", address: "audit-log", needs: "read_audit_log" },
+const PAGES: {
+  name: string;
+  address: string;
+  needs: Organisation["allowed_actions"][number];
+  band: BandName;
+}[] = [
+  { name: "Overview", address: "overview", needs: "view", band: "justice" },
+  { name: "AI systems", address: "systems", needs: "view", band: "android" },
+  { name: "Reviews", address: "reviews", needs: "view", band: "documents" },
+  { name: "Members", address: "members", needs: "view", band: "columns" },
+  { name: "Audit log", address: "audit-log", needs: "read_audit_log", band: "sword" },
 ];
 
 /** The frame of every page for someone who is signed in. It stays while the pages change. */
@@ -58,6 +64,7 @@ function Frame({ user, end }: { user: User; end: () => void }) {
     [user, organisations, reload, end, fail],
   );
   const id = useMatch("/organisations/:id/*")?.params.id;
+  const part = useMatch("/organisations/:id/:part/*")?.params;
   const { pathname } = useLocation();
   const menu = useRef<HTMLElement>(null);
   // On a phone the menu is wider than the screen, so the current page could be out of sight.
@@ -67,6 +74,9 @@ function Frame({ user, end }: { user: User; end: () => void }) {
     if (menu.current && here) menu.current.scrollLeft = here.offsetLeft - menu.current.offsetLeft;
   }, [pathname, signedIn]);
   const current = organisations?.find((one) => one.id === id);
+  // The form for a new system has a picture of its own.
+  const own = part?.part === "systems" && part["*"] === "new";
+  const band = (!own && PAGES.find((page) => page.address === part?.part)?.band) || "columns";
 
   return (
     <div className="flex min-h-svh flex-col bg-umber print:bg-white">
@@ -121,19 +131,23 @@ function Frame({ user, end }: { user: User; end: () => void }) {
           </button>
         </aside>
       )}
-      <main
-        id="content"
-        tabIndex={-1}
-        className="gutter grow py-10 outline-none lg:py-14 print:p-0"
-      >
-        {signedIn ? (
-          <SignedInContext value={signedIn}>
-            <Outlet />
-          </SignedInContext>
-        ) : (
-          error && <LoadFailed message={error} onRetry={reload} />
-        )}
-      </main>
+      <div className="relative isolate flex grow flex-col">
+        <Band name={band} />
+        <main
+          id="content"
+          tabIndex={-1}
+          className="gutter pt-10 pb-10 outline-none lg:pt-22 print:p-0"
+        >
+          {signedIn ? (
+            <SignedInContext value={signedIn}>
+              <Outlet />
+            </SignedInContext>
+          ) : (
+            error && <LoadFailed message={error} onRetry={reload} />
+          )}
+        </main>
+        <Hall />
+      </div>
       <footer className="gutter py-8 print:hidden">
         <Copyright />
       </footer>

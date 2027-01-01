@@ -17,6 +17,10 @@ approvals are affected.
 **[Look around in the demo](https://countersign-mocha-beta.vercel.app/demo).**
 It needs no account. Everything in it is invented, and nobody can change it.
 
+| What needs attention | Which rules apply, and why | What was decided, for the files |
+| --- | --- | --- |
+| ![The overview lists open reviews, conditions and systems in use without an approval](docs/screens/overview.jpg) | ![A review shows the level under the EU AI Act as a stack of stones](docs/screens/review.jpg) | ![A decision record that looks like paper, with its conditions](docs/screens/decision-record.jpg) |
+
 **Status: version 1.0.** The start page, accounts, organisations with members and roles, an
 audit log with search, the register of AI systems, written reviews, the EU AI Act level, safeguards with links to
 evidence, decisions with conditions and a printable record, and the overview run today.
@@ -96,7 +100,7 @@ npm run check && npm test && npm run build
 | --- | --- | --- |
 | Site | `frontend/` | React and TypeScript. nginx serves it and passes `/api/` on to the API. |
 | 3D scenes | `frontend/src/scene/` | Three.js. Three scenes share `stage.ts` and `courtroom.ts`. Each has a timeline that is tested, such as `risk-story.ts`, and a file that draws it, such as `risks.ts`. |
-| Figures | `sculpture/` | Python scripts that make Lady Justice and the android. The site doesn't need them. |
+| Figures and pictures | `sculpture/`, `frontend/src/art/` | Python scripts that make Lady Justice and the android, and a script that takes still pictures of the scenes for the other pages. The site doesn't need the scripts. See [ADR 0021](docs/adr/0021-pictures-on-working-pages.md). |
 | Addresses and menu | `frontend/src/pages/routes.tsx`, `frontend/src/components/Layout.tsx` | React Router. To add a page inside an organisation, add it to both files. |
 | Types of the API | `backend/openapi.yaml`, `frontend/src/api/schema.ts` | Made from the code. See [ADR 0013](docs/adr/0013-types-from-the-api.md). |
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |

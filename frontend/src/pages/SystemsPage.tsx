@@ -32,53 +32,55 @@ export function SystemsPage() {
     );
   }, [id, fail]);
 
+  const add = registers && (
+    <Link to="new" className={`self-end justify-self-start ${primaryButton}`}>
+      Register an AI system
+    </Link>
+  );
   const found = rows?.filter((row) => matches(row, words, stage)) ?? [];
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <PageHeading above={name}>AI systems</PageHeading>
-        </div>
-        {registers && (
-          <Link to="new" className={primaryButton}>
-            Register an AI system
-          </Link>
-        )}
-      </div>
+      <PageHeading above={name}>AI systems</PageHeading>
       <div className="mt-6">
         <FormMessage>{message}</FormMessage>
       </div>
       {rows?.length === 0 && (
-        <p className="mt-8 max-w-[56ch] text-lg text-stone">
-          Nothing is registered yet.{" "}
-          {registers
-            ? "Start with a system that people already use, even if nobody has approved it."
-            : "A contributor, a reviewer or an administrator can register the first one."}
-        </p>
+        <div className="mt-8 grid gap-7">
+          <p className="max-w-[56ch] text-lg text-stone">
+            Nothing is registered yet.{" "}
+            {registers
+              ? "Start with a system that people already use, even if nobody has approved it."
+              : "A contributor, a reviewer or an administrator can register the first one."}
+          </p>
+          {add}
+        </div>
       )}
       {rows && rows.length > 0 && (
         <>
-          <search className="mt-8 grid max-w-3xl gap-6 sm:grid-cols-[2fr_1fr]">
-            <Field
-              label="Search"
-              type="search"
-              placeholder="Name, vendor or owner"
-              value={words}
-              onChange={(event) => setWords(event.target.value)}
-            />
-            <Select
-              label="Stage"
-              value={stage}
-              onChange={(event) => setStage(event.target.value as Stage | "")}
-            >
-              <option value="">All stages</option>
-              {Object.entries(STAGES).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </Select>
-          </search>
+          <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_auto]">
+            <search className="grid gap-6 sm:grid-cols-[2fr_1fr]">
+              <Field
+                label="Search"
+                type="search"
+                placeholder="Name, vendor or owner"
+                value={words}
+                onChange={(event) => setWords(event.target.value)}
+              />
+              <Select
+                label="Stage"
+                value={stage}
+                onChange={(event) => setStage(event.target.value as Stage | "")}
+              >
+                <option value="">All stages</option>
+                {Object.entries(STAGES).map(([value, text]) => (
+                  <option key={value} value={value}>
+                    {text}
+                  </option>
+                ))}
+              </Select>
+            </search>
+            {add}
+          </div>
           <p role="status" className="mt-8 text-stone">
             {found.length === rows.length
               ? `${rows.length} ${rows.length === 1 ? "system" : "systems"}`

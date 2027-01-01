@@ -95,3 +95,80 @@
     opacity: 0;
   }
 }
+
+/* Pictures of the courtroom behind and beside the words. Their edges fade into the page. */
+.art-band {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 16rem;
+  overflow: hidden;
+  background: linear-gradient(var(--color-night) 45%, var(--color-umber));
+}
+.art-band > div {
+  position: absolute;
+  top: 0;
+  right: max(0px, (100% - 84rem) / 2);
+  width: 47.5rem;
+  height: 15rem;
+  background: center / cover;
+  mask:
+    linear-gradient(to right, transparent 5%, #000 42% 88%, transparent),
+    linear-gradient(#000 55%, transparent 88%);
+  mask-composite: intersect;
+}
+.art-space {
+  flex: 1 1 0;
+  min-height: 0;
+  container-type: size;
+}
+.art-space > div {
+  display: none;
+}
+.art-thing {
+  max-height: 25rem;
+  background: center / contain no-repeat;
+  mask: radial-gradient(closest-side, #000 60%, transparent);
+}
+.art-hall {
+  height: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  background: bottom / auto 18.75rem no-repeat;
+  mask:
+    linear-gradient(to right, transparent, #000 30% 70%, transparent),
+    linear-gradient(transparent, #000 7rem calc(100% - 3rem), transparent);
+  mask-composite: intersect;
+}
+.art-parts {
+  position: sticky;
+  top: 2rem;
+  height: min(42rem, 100svh - 4rem);
+  background: center / cover;
+  mask:
+    linear-gradient(to right, transparent, #000 25% 80%, transparent),
+    linear-gradient(transparent, #000 12% 75%, transparent);
+  mask-composite: intersect;
+}
+@container (min-height: 11rem) {
+  .art-space > div {
+    display: block;
+    height: 100%;
+  }
+}
+@media (width < 64rem) {
+  .art-band,
+  .art-space {
+    display: none;
+  }
+}
+@media print {
+  [class^="art-"] {
+    display: none;
+  }
+}
+
+/* Edge has an eye of its own, which would be a second one. */
+::-ms-reveal {
+  display: none;
+}

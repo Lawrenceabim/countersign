@@ -27,6 +27,18 @@ uv run --no-project python export.py
 uv run --no-project python android.py   # about 30 seconds
 ```
 
+## Pictures for the other pages
+
+`pictures.mjs` opens the scenes in a browser and saves still pictures of them to `frontend/src/art/`.
+It needs the site (`npm run dev` in `frontend/`) and [Playwright](https://playwright.dev). The site uses WebP files:
+
+```sh
+node sculpture/pictures.mjs            # or only some: node sculpture/pictures.mjs scales hall
+cd frontend/src/art && for f in *.png; do cwebp -q 80 "$f" -o "${f%.png}.webp" && rm "$f"; done
+```
+
+If the portrait for the sign-in page gets another shape, change `ASPECT` in `LiveJustice.tsx` too.
+
 ## Source and licence
 
 The body comes from [MakeHuman](https://github.com/makehumancommunity/makehuman), whose assets are

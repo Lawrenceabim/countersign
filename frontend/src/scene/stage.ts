@@ -22,6 +22,13 @@ export type Mount = {
   /** Words that belong to a point in the scene. */
   labels: HTMLElement[];
   signal: AbortSignal;
+  /**
+   * Shows one moment of the story instead of following the scroll, in place of a picture of it.
+   * `aspect` is the width of that picture divided by its height. The scene is cut off at the same
+   * edges as the picture with `background-size: cover`, so that the change from one to the other
+   * can't be seen.
+   */
+  portrait?: { aspect: number };
 };
 
 export type Frame = {
@@ -32,6 +39,8 @@ export type Frame = {
   still: boolean;
   /** Where the mouse is, from -1 to 1, and slowly followed. */
   pointer: { x: number; y: number };
+  /** How fast the mouse or a finger moves to the right, and a push from a click. */
+  push: number;
 };
 
 type Direction = {
@@ -44,7 +53,11 @@ type Direction = {
   /** How far a narrow screen steps back, so that the whole picture fits. */
   retreat?: number;
   resize?: (pixelHeight: number) => void;
+  portrait?: Mount["portrait"];
 };
+
+/** The camera's angle of view, from top to bottom. */
+const ANGLE = 28;
 
 export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -65,7 +78,7 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
 
   const stuff = materials();
   const room = courtroom(renderer, stuff, small);
-  const camera = new THREE.PerspectiveCamera(28, 1, 0.05, 40);
+  const camera = new THREE.PerspectiveCamera(ANGLE, 1, 0.05, 40);
   // Small screens skip the glow: it costs more than it gives there.
   let composer: EffectComposer | undefined;
   let glow: UnrealBloomPass | undefined;
@@ -85,6 +98,7 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
     side = 1,
     retreat = 0.75,
     resize: resized,
+    portrait,
   }: Direction): Scene {
     const pointer = { x: 0, y: 0 };
     const eased = { x: 0, y: 0 };
@@ -92,12 +106,13 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
     let wanted = 0;
     let time = 0;
     let clock = 0;
+    let push = 0;
 
     function aim(width: number, height: number) {
       const { eye, target, aside } = shotAt(time);
-      const back = distanceFor(camera.aspect, wide.matches, retreat);
+      const back = portrait ? 1 : distanceFor(camera.aspect, wide.matches, retreat);
       const sway = still.matches ? 0 : 0.03 * Math.sin(clock * 0.22);
-      const angle = eased.x * 0.1 + sway;
+      const angle = eased.x * (portrait ? 0.3 : 0.1) + sway;
       const [x, z] = [(eye[0] - target[0]) * back, (eye[2] - target[2]) * back];
       camera.position.set(
         target[0] + x * Math.cos(angle) + z * Math.sin(angle),
@@ -106,7 +121,12 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
       );
       camera.lookAt(...target);
       // The words are beside the picture on a wide screen and below it on a narrow one.
-      if (wide.matches)
+      if (portrait) {
+        const cut = Math.min(1, portrait.aspect / camera.aspect);
+        const half = Math.tan(THREE.MathUtils.degToRad(ANGLE / 2));
+        camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(half * cut));
+        camera.updateProjectionMatrix();
+      } else if (wide.matches)
         camera.setViewOffset(width, height, -width * (0.19 + aside) * side, 0, width, height);
       else camera.setViewOffset(width, height, 0, height * 0.17, width, height);
       camera.updateMatrixWorld();
@@ -118,10 +138,13 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
         ? Math.max(0, Math.round(wanted))
         : time + (wanted - time) * (1 - Math.exp(-dt * 5));
       const ease = 1 - Math.exp(-dt * 3);
+      const before = eased.x;
       eased.x += (pointer.x - eased.x) * ease;
+      if (dt > 0) push += ((eased.x - before) / dt) * ease;
       eased.y += (pointer.y - eased.y) * ease;
       room.air(clock);
-      update({ time, dt, clock, still: still.matches, pointer: eased });
+      update({ time, dt, clock, still: still.matches, pointer: eased, push });
+      push = 0;
       const { clientWidth: width, clientHeight: height } = canvas;
       aim(width, height);
       labels.forEach((label, i) => {
@@ -156,9 +179,16 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
     }
 
     function point(event: PointerEvent) {
-      if (event.pointerType !== "mouse" || still.matches) return;
+      // A finger on the page scrolls it. Only on the picture itself does it move the statue.
+      if (event.pointerType !== "mouse" && !(portrait && event.target === canvas)) return;
+      if (still.matches) return;
       pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
       pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
+    }
+
+    function knock(event: PointerEvent) {
+      const box = canvas.getBoundingClientRect();
+      push += event.clientX < box.left + box.width / 2 ? -1.6 : 1.6;
     }
 
     // It draws only while it can be seen, and only on a change for people who prefer no motion.
@@ -186,6 +216,7 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
     });
     views.observe(canvas);
     window.addEventListener("pointermove", point, { passive: true });
+    if (portrait) canvas.addEventListener("pointerdown", knock);
     document.addEventListener("visibilitychange", schedule);
     still.addEventListener("change", schedule);
     resize();
@@ -202,6 +233,7 @@ export function createStage({ canvas, labels }: Omit<Mount, "signal">) {
         sizes.disconnect();
         views.disconnect();
         window.removeEventListener("pointermove", point);
+        canvas.removeEventListener("pointerdown", knock);
         document.removeEventListener("visibilitychange", schedule);
         still.removeEventListener("change", schedule);
         dispose();

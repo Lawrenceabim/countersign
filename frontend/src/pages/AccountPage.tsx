@@ -1,7 +1,7 @@
 import { type SubmitEvent, useState } from "react";
 import { changePassword, endOtherSessions } from "../api/account";
 import type { ApiError } from "../api/client";
-import { Field, FormMessage, primaryButton, quietButton } from "../components/form";
+import { FormMessage, PasswordField, primaryButton, quietButton } from "../components/form";
 import { PageHeading } from "../components/PageHeading";
 import { useSignedIn } from "../components/signedIn";
 
@@ -79,9 +79,8 @@ function PasswordForm({ fail }: { fail: (reason: unknown) => ApiError }) {
         <FormMessage>
           {done ? "Password changed. Your other sessions were signed out." : error?.message}
         </FormMessage>
-        <Field
+        <PasswordField
           label="Current password"
-          type="password"
           autoComplete="current-password"
           required
           maxLength={128}
@@ -89,9 +88,8 @@ function PasswordForm({ fail }: { fail: (reason: unknown) => ApiError }) {
           error={error?.fields.current_password}
           onChange={(event) => setCurrent(event.target.value)}
         />
-        <Field
+        <PasswordField
           label="New password"
-          type="password"
           autoComplete="new-password"
           required
           minLength={12}

@@ -5,7 +5,16 @@ import file from "./justice.bin?url";
 import { documents, PAN_FLOOR, plinth, SHEET, scales, sword } from "./props";
 import { readSculpture } from "./sculpture";
 import { createStage, load, type Mount, type Scene } from "./stage";
-import { changeAt, documentAt, STALE_DOCUMENT, shotAt, systemAt, tiltAt } from "./story";
+import {
+  changeAt,
+  documentAt,
+  PORTRAIT,
+  PORTRAIT_TIME,
+  STALE_DOCUMENT,
+  shotAt,
+  systemAt,
+  tiltAt,
+} from "./story";
 import { aiSystem } from "./system";
 
 /** Where the two hands close. `sculpture/export.py` prints these. */
@@ -18,7 +27,7 @@ const FORMING_SECONDS = 4.2;
  * Lady Justice weighs an AI system against the evidence for it.
  * Rejects if the browser has no WebGL or the statue can't be loaded.
  */
-export async function mountJustice({ canvas, labels, signal }: Mount): Promise<Scene> {
+export async function mountJustice({ canvas, labels, signal, portrait }: Mount): Promise<Scene> {
   const stage = createStage({ canvas, labels });
   const { scene, stuff, small } = stage;
   const sculpture = await load(stage, file, signal, readSculpture);
@@ -43,16 +52,18 @@ export async function mountJustice({ canvas, labels, signal }: Mount): Promise<S
   const props = [held.group, blade];
 
   const cloudUniforms = (person.cloud.material as THREE.ShaderMaterial).uniforms;
-  let forming = 0;
-  let tilt = 0;
+  let forming = portrait ? FORMING_SECONDS : 0;
+  let tilt = portrait ? tiltAt(PORTRAIT_TIME) : 0;
   let speed = 0;
 
   return stage.direct({
-    shotAt,
+    shotAt: portrait ? () => PORTRAIT : shotAt,
+    portrait,
     resize(height) {
       if (cloudUniforms.uSize) cloudUniforms.uSize.value = height * 0.0105;
     },
-    update({ time, dt, clock, still }) {
+    update({ time: scrolled, dt, clock, still, push }) {
+      const time = portrait ? PORTRAIT_TIME : scrolled;
       // Someone who scrolls before the statue has formed should not wait for it.
       forming = still ? FORMING_SECONDS : forming + dt * (1 + 3 * Math.min(1, time * 2));
       const formed = Math.min(1, forming / FORMING_SECONDS);
@@ -66,6 +77,8 @@ export async function mountJustice({ canvas, labels, signal }: Mount): Promise<S
       // A damped spring, so that the scales swing before they settle.
       const goal = tiltAt(time);
       const step = Math.min(dt, 1 / 30);
+      // However fast the mouse is, the pans never hit her.
+      if (portrait) speed = Math.min(1.5, Math.max(-1.5, speed + push));
       speed += ((goal - tilt) * 30 - speed * 3.2) * step;
       tilt = still ? goal : tilt + speed * step;
       held.beam.rotation.z = -tilt;
