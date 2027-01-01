@@ -6,13 +6,15 @@ files, so run the scripts only to change a figure.
 | Script | What it does |
 | --- | --- |
 | `body.py` | Loads the MakeHuman base body and poses it: one arm raised, one hand on the sword |
+| `grip.py` | Closes the fingers and thumb around a handle, and turns the wrist to fit |
 | `drape.py` | Simulates a robe of 72,000 points that hangs from the shoulders and a belt |
-| `sculpt.py` | Models the hair, blindfold, sash and belt |
+| `sculpt.py` | Models the hair, blindfold, sash and belt. The belt is tied over the sash and pulls it in |
 | `export.py` | Reduces the triangles, works out how much light reaches each fold and writes the file |
 | `android.py` | Cuts the head of the same body into the plates, frame and neck of a machine |
 | `pack.py` | Works out the light on the android and writes its file |
 | `view.py` | Draws quick pictures to check the result |
 
+`export.py` prints where the two handles are. Copy these numbers to `justice.ts` if the pose changes.
 The scales, sword, documents and hall are made in the browser by `frontend/src/scene/props.ts`.
 
 ## Run it

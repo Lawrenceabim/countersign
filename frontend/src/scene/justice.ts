@@ -8,10 +8,10 @@ import { createStage, load, type Mount, type Scene } from "./stage";
 import { changeAt, documentAt, STALE_DOCUMENT, shotAt, systemAt, tiltAt } from "./story";
 import { aiSystem } from "./system";
 
-/** Where the two hands close, measured on the sculpture. */
-const RAISED_HAND = new THREE.Vector3(0.3555, 1.672, 0.2675);
-const SWORD_HAND = new THREE.Vector3(-0.3587, 0.9287, 0.2824);
-const SWORD_AXIS = new THREE.Vector3(-0.013, 0.934, 0.356).normalize();
+/** Where the two hands close. `sculpture/export.py` prints these. */
+const RAISED_HAND = new THREE.Vector3(0.3669, 1.6535, 0.2754);
+const SWORD_HAND = new THREE.Vector3(-0.2969, 0.9221, 0.2933);
+const SWORD_AXIS = new THREE.Vector3(-0.0145, 0.9329, 0.3597).normalize();
 const FORMING_SECONDS = 4.2;
 
 /**
@@ -28,7 +28,7 @@ export async function mountJustice({ canvas, labels, signal }: Mount): Promise<S
 
   const held = scales(stuff.brass);
   held.group.position.copy(RAISED_HAND);
-  held.group.rotation.y = 0.32; // brings the inner pan in front of the robe
+  held.group.rotation.y = 0.32; // like the handle in the hand, and the inner pan hangs in front of the robe
   scene.add(held.group);
   const system = aiSystem();
   system.group.position.y = PAN_FLOOR + 0.092;

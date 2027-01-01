@@ -1,9 +1,9 @@
 """Drape a peplos over the posed body: one tube of cloth, pinned at the shoulders, belted under the bust."""
 import sys, numpy as np, numba as nb, trimesh, time
 from scipy.ndimage import distance_transform_edt, gaussian_filter
-from body import build, POSE, CURL
+from body import build, POSE, GRASP
 from view import shot
-b=build(POSE,CURL);v=b['v'];F=b['body']
+b=build(POSE,GRASP);v=b['v'];F=b['body']
 arm=np.array([any(s in n for s in('upperarm','lowerarm','wrist','finger','metacarpal')) for n in b['bones']])
 aw=b['M'][:,arm].sum(1);keep=(aw[F].max(1)<.55)
 # --- signed distance grid of the body without arms
