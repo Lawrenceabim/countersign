@@ -19,6 +19,9 @@ export function mesh(geometry: THREE.BufferGeometry, material: THREE.Material) {
   return result;
 }
 
+/** How thick both handles are. The fingers in `sculpture/grip.py` close around exactly this. */
+const HANDLE = 0.0095;
+
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** A rod from one point to another. */
@@ -80,13 +83,18 @@ function pan(brass: THREE.Material) {
 /** Scales that hang from the raised hand. `beam` turns, and the pans stay upright. */
 export function scales(brass: THREE.Material) {
   const group = new THREE.Group();
-  const grip = new THREE.Vector3(-0.3, -0.53, 0.794).normalize();
-  const [near, far] = [grip.clone().multiplyScalar(0.062), grip.clone().multiplyScalar(-0.062)];
-  group.add(rod(near, far, 0.0095, brass));
-  for (const end of [near, far]) {
-    const knob = mesh(new THREE.SphereGeometry(0.0145, 20, 14), brass);
-    knob.position.copy(end);
-    group.add(knob, rod(end, new THREE.Vector3(0, -0.135, 0), 0.0028, brass));
+  const end = new THREE.Vector3(0.06, 0, 0);
+  group.add(rod(end, end.clone().negate(), HANDLE, brass));
+  for (const side of [-1, 1]) {
+    const knob = mesh(new THREE.SphereGeometry(0.0125, 20, 14), brass);
+    knob.position.copy(end).multiplyScalar(side);
+    // A stirrup leaves room for the hand.
+    const bow = new THREE.QuadraticBezierCurve3(
+      knob.position,
+      new THREE.Vector3(0.062 * side, -0.09, 0),
+      new THREE.Vector3(0, -0.135, 0),
+    );
+    group.add(knob, mesh(new THREE.TubeGeometry(bow, 24, 0.0032, 10), brass));
   }
 
   const beam = new THREE.Group();
@@ -177,20 +185,11 @@ export function sword(length: number, { steel, brass, ink }: Materials) {
   );
   cross.rotation.z = Math.PI / 2;
   cross.position.y = guard;
-  const grip = mesh(new THREE.CylinderGeometry(0.0125, 0.0115, 0.135, 20), ink);
+  const grip = mesh(new THREE.CylinderGeometry(HANDLE, HANDLE, 0.135, 20), ink);
   grip.position.y = guard + 0.072;
-  const pommel = lathe(
-    [
-      [0, 0],
-      [0.013, 0.002],
-      [0.021, 0.014],
-      [0.018, 0.03],
-      [0, 0.036],
-    ],
-    brass,
-    32,
-  );
-  pommel.position.y = guard + 0.138;
+  const pommel = mesh(new THREE.SphereGeometry(0.02, 32, 20), brass);
+  pommel.scale.y = 0.88;
+  pommel.position.y = guard + 0.154;
   group.add(steelBlade, cross, grip, pommel);
   return group;
 }

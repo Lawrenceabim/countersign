@@ -3,9 +3,9 @@ import sys, numpy as np, trimesh
 from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, maximum_filter1d, map_coordinates
 from skimage.measure import marching_cubes
 from trimesh.ray.ray_pyembree import RayMeshIntersector
-from body import build, POSE, CURL
+from body import build, POSE, GRASP
 from view import shot
-b=build(POSE,CURL);v=b['v'];F=b['body'];J=b['J'];Rh=b['R']['head'];o=J['head']
+b=build(POSE,GRASP);v=b['v'];F=b['body'];J=b['J'];Rh=b['R']['head'];o=J['head']
 arm=np.array([any(s in n for s in('upperarm','lowerarm','wrist','finger','metacarpal')) for n in b['bones']]);aw=b['M'][:,arm].sum(1)
 z=np.load('robe.npz');rv,rf=z['v'].copy(),z['f'][:,::-1]
 def smooth(V,f,it,lam=.5):
@@ -101,23 +101,62 @@ S=S.reshape(-1,3)
 def outward(V,f,ce):
     m=trimesh.Trimesh(V,f,process=False);return f if ((m.triangles_center-ce)*m.face_normals).sum()>0 else f[:,::-1]
 sf=outward(S,sf,c)
-# ---- belt cord
-be=1.045;ba=np.linspace(0,2*np.pi,360,endpoint=False);D=np.stack([np.cos(ba),0*ba,np.sin(ba)],1);bt=[]
-for yy in(-.011,.011):
-    O=np.tile([0,be+yy,-.01],(360,1))+np.outer(np.sin(ba+2),[0,.012,0]);ti,ri,loc=TI.intersects_id(O,D,multiple_hits=True,return_locations=True)
-    R=np.zeros(360);np.maximum.at(R,ri,((loc-O[ri])*D[ri]).sum(1));R=gaussian_filter1d(maximum_filter1d(np.minimum(R,.2),7,mode='wrap'),5,mode='wrap')+.001
-    P=O+R[:,None]*D;ca=np.linspace(0,2*np.pi,10,endpoint=False);V=[]
-    for m_ in range(360):
-        for a in ca: V.append(P[m_]+(.0085+.0014*np.cos(2*a+m_*.55))*(np.cos(a)*D[m_]+np.sin(a)*np.array([0,1,0])))
-    f=[]
-    for m_ in range(360):
-        for a in range(10):
-            p=m_*10+a;q_=m_*10+(a+1)%10;p2=((m_+1)%360)*10+a;q2=((m_+1)%360)*10+(a+1)%10;f+=[[p,q_,p2],[q_,q2,p2]]
-    V=np.array(V);f=np.array(f);bt.append((V,outward(V,f,np.array([0,be,0]))))
+# ---- belt cord: tied over the sash, which it pulls in
+be=1.045
+def girth(I,y,deg=720):
+    """How far the cloth reaches in every direction at this height."""
+    w=np.linspace(0,2*np.pi,deg,endpoint=False);D=np.stack([np.cos(w),0*w,np.sin(w)],1);O=np.tile([0,y,-.01],(deg,1))
+    ti,ri,loc=I.intersects_id(O,D,multiple_hits=True,return_locations=True);R=np.zeros(deg);np.maximum.at(R,ri,((loc-O[ri])*D[ri]).sum(1));return w,D,O,np.minimum(R,.25)
+w,_,_,R0=girth(TI,be);R0=gaussian_filter1d(maximum_filter1d(R0,9,mode='wrap'),5,mode='wrap')
+tilt=lambda a_:.012*np.sin(a_+2)
+ang=np.arctan2(S[:,2]+.01,S[:,0]);rad=np.hypot(S[:,0],S[:,2]+.01);dy=S[:,1]-be-tilt(ang)
+tight=np.interp(ang%(2*np.pi),w,R0,period=2*np.pi)+.003
+pull=np.exp(-(np.maximum(np.abs(dy)-.014,0)/.022)**2);puff=.006*np.exp(-((np.abs(dy)-.058)/.022)**2)
+new=rad+np.minimum(tight+.35*np.clip(rad-tight,0,.008)-rad,0)*pull+puff
+S[:,0]*=new/rad;S[:,2]=(S[:,2]+.01)*new/rad-.01
+CI=RayMeshIntersector(trimesh.util.concatenate([tors,trimesh.Trimesh(S,sf,process=False)]));bt=[]
+from scipy.spatial import ConvexHull
+for yy in(-.0105,.0105):
+    w,D,O,_=girth(CI,be);O=O+np.outer(tilt(w)+yy,[0,1,0])
+    ti,ri,loc=CI.intersects_id(O,D,multiple_hits=True,return_locations=True);R=np.zeros(len(w));np.maximum.at(R,ri,((loc-O[ri])*D[ri]).sum(1));R=np.minimum(R,.25)
+    # a tight cord goes straight from fold to fold, like the hull around them
+    P2=(R[:,None]*D)[:,[0,2]];hu=P2[ConvexHull(P2).vertices];hw=np.arctan2(hu[:,1],hu[:,0]);hu=hu[np.argsort(hw)];nx=np.roll(hu,-1,0);ed=nx-hu;no=np.stack([ed[:,1],-ed[:,0]],1);no/=np.linalg.norm(no,axis=1)[:,None]
+    den=D[:,[0,2]]@no.T;R=np.min(np.where(den>1e-6,(hu*no).sum(1)/np.maximum(den,1e-6),9),1);R=gaussian_filter1d(R,5,mode='wrap')+.0045
+    P=O+R[:,None]*D;n_=len(w);k_=12;ca=np.linspace(0,2*np.pi,k_,endpoint=False);turns=46
+    tw=w[:,None]*turns;r_=.0082+.0017*np.abs(np.cos(ca[None]*1.5+tw*1.5/1.5))-.0006
+    V=P[:,None]+r_[...,None]*(np.cos(ca)[None,:,None]*D[:,None]+np.sin(ca)[None,:,None]*np.array([0,1,0]));V=V.reshape(-1,3)
+    m_,a_=np.meshgrid(np.arange(n_),np.arange(k_),indexing='ij');m_=m_.ravel();a_=a_.ravel();m2=(m_+1)%n_;a2=(a_+1)%k_
+    f=np.concatenate([np.stack([m_*k_+a_,m_*k_+a2,m2*k_+a_],1),np.stack([m_*k_+a2,m2*k_+a2,m2*k_+a_],1)]);bt.append((V,outward(V,f,np.array([0,be,0]))))
 # ---- visible skin: head, neck, arms and the upper chest
 vis=(aw[F].max(1)>.02)|(v[F][...,1].min(1)>1.13);sk=F[vis]
 # the chest under the cloth sinks in, so that nothing pokes through
 vn=trimesh.Trimesh(v,F,process=False).vertex_normals;inn=np.clip((1.31-v[:,1])/.03,0,1)*np.clip((.35-aw)/.25,0,1);v=v-vn*(inn*.012)[:,None]
+# ---- arms and hands get four times the triangles, so that elbows and knuckles are round
+def finer(V,f,hot):
+    from scipy.sparse import coo_matrix
+    e=np.sort(np.concatenate([f[:,[0,1]],f[:,[1,2]],f[:,[2,0]]]),1);ue,inv=np.unique(e,axis=0,return_inverse=True);inv=inv.reshape(3,-1).T
+    split=np.zeros(len(ue),bool);split[inv[hot[f].all(1)].ravel()]=True
+    opp=np.zeros((len(ue),3));cnt=np.zeros(len(ue))
+    for k in range(3): np.add.at(opp,inv[:,k],V[f[:,(k+2)%3]]);np.add.at(cnt,inv[:,k],1)
+    mid=(V[ue[:,0]]+V[ue[:,1]])/2;ok=cnt==2;mid[ok]=.75*mid[ok]+.125*opp[ok]
+    n_=len(V);W=coo_matrix((np.ones(2*len(ue)),(np.r_[ue[:,0],ue[:,1]],np.r_[ue[:,1],ue[:,0]])),shape=(n_,n_)).tocsr();dg=np.maximum(np.asarray(W.sum(1)).ravel(),1)
+    inner=hot&~np.isin(np.arange(n_),ue[cnt==1].ravel());b_=np.where(dg==3,3/16,3/(8*dg));V2=V.copy();V2[inner]=((1-dg*b_)[:,None]*V+b_[:,None]*(W@V))[inner]
+    idx=np.full(len(ue),-1);idx[split]=n_+np.arange(split.sum());V=np.vstack([V2,mid[split]]);out=[]
+    for t_,i_ in zip(f,inv):
+        a=idx[i_];s_=(a>=0).sum()
+        if s_==0: out.append(t_)
+        elif s_==3: out+=[[t_[0],a[0],a[2]],[a[0],t_[1],a[1]],[a[2],a[1],t_[2]],[a[0],a[1],a[2]]]
+        else:
+            poly=[]
+            for k in range(3):
+                poly.append(t_[k])
+                if a[k]>=0: poly.append(a[k])
+            if s_==1: k=int(np.argmax(a>=0));p=a[k];out+=[[p,t_[(k+1)%3],t_[(k+2)%3]],[p,t_[(k+2)%3],t_[k]]]
+            else:
+                k=int(np.argmax(a<0));x=a[(k+1)%3];y=a[(k+2)%3];A0=t_[k];B0=t_[(k+1)%3];C0=t_[(k+2)%3];out+=[[A0,B0,x],[A0,x,y],[x,C0,y]]
+    f=np.array(out)
+    return V,f
+v,sk=finer(v,sk,aw>.3)
 parts=[('skin',v,sk),('robe',rv,rf),('hair',world(hairm[0]),hairm[1]),('band',world(bandm[0]),bandm[1]),('sash',S,sf)]+[('belt',a,f) for a,f in bt]+[('tail',world(a),f) for a,f in tails+[kn]]
 if __name__=='__main__':
     for p in parts: print(p[0],len(p[1]),len(p[2]))

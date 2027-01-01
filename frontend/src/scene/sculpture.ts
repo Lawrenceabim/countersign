@@ -1,7 +1,7 @@
 /**
  * Reads the statue. The file is made by the scripts in `sculpture/`.
  * Numbers are stored as steps from the one before, one byte plane after another,
- * so that gzip can shrink the file to under 1 MB without a decoder in WebAssembly.
+ * so that gzip can shrink the file to 1.1 MB without a decoder in WebAssembly.
  */
 export type Sculpture = {
   position: Float32Array;

@@ -2,7 +2,7 @@ import numpy as np, trimesh, fast_simplification, gzip, struct
 from trimesh.ray.ray_pyembree import RayMeshIntersector
 import sculpt as s
 from view import shot
-goal={'skin':None,'robe':66000,'hair':40000,'band':9000,'sash':16000,'belt':3600,'tail':None}
+goal={'skin':None,'robe':66000,'hair':40000,'band':9000,'sash':16000,'belt':6500,'tail':None}
 out=[]
 for n,a,f in s.parts:
     u,inv=np.unique(f,return_inverse=True);a=np.array(a)[u];f=inv.reshape(f.shape)
@@ -32,5 +32,5 @@ def planes(a,w):  # delta, zigzag, then split into byte planes
 body=b''.join(planes(q[:,i],3) for i in range(3))+np.round(np.clip(ao,0,1)*255).astype(np.uint8).tobytes()+mat.astype(np.uint8).tobytes()+planes(F.ravel(),3)
 raw=struct.pack('<4sII6f',b'CSM1',len(V),len(F),*lo,*hi)+body
 open('justice.bin','wb').write(raw);print(len(V),len(F),len(raw),len(gzip.compress(raw,9)),ao.min(),ao.mean())
-for k in('finger3-1.L','finger3-2.L','wrist.L','finger3-1.R','finger3-2.R','wrist.R','head'): print(k,s.J[k].round(4))
+for k,(c,a) in s.b['handles'].items(): print('handle',k,c.round(4),a.round(4))   # for frontend/src/scene/justice.ts
 shot('st3.png',[(V,F)],[(0,.9,.05,0,1.9),(12,1.15,0,0,.7),(-60,.9,.05,0,1.9)],h=900,w=640)

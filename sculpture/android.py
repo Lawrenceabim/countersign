@@ -3,10 +3,10 @@ import numpy as np, trimesh, fast_simplification, gzip
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from skimage.measure import marching_cubes
 from trimesh.ray.ray_pyembree import RayMeshIntersector
-from body import build, CURL
+from body import build
 from pack import pack, light
 from view import shot
-b=build({},CURL);v=b['v'];F=b['body'];o=b['J']['head'];L=v-o
+b=build({});v=b['v'];F=b['body'];o=b['J']['head'];L=v-o
 eyes=L[np.unique(b['eyes'])];eR=eyes[eyes[:,0]>0];eye=(eR.max(0)+eR.min(0))/2;er=(eR.max(0)-eR.min(0)).max()/2
 ey=eye[1];print('eye',eye,'radius',er,'neck',b['J']['neck01']-o)
 h=.0011;lo=np.array([-.105,-.155,-.135]);hi=np.array([.105,.20,.155]);n=((hi-lo)/h).astype(int)
