@@ -1,5 +1,7 @@
 """Django settings. Everything that differs between places comes from the environment."""
 
+import certifi
+
 from .env import env_bool, env_int, env_list, env_str
 
 DEBUG = env_bool("DJANGO_DEBUG", default=False)
@@ -8,7 +10,12 @@ DEBUG = env_bool("DJANGO_DEBUG", default=False)
 # instead of running with a key that anybody can read on GitHub.
 SECRET_KEY = env_str("DJANGO_SECRET_KEY", default="insecure-development-key" if DEBUG else None)
 
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", default="localhost,127.0.0.1")
+# Vercel says that it runs this server, and under which public address. See ADR 0014.
+ON_VERCEL = env_bool("VERCEL", default=False)
+ALLOWED_HOSTS = env_list(
+    "DJANGO_ALLOWED_HOSTS",
+    default=env_str("VERCEL_PROJECT_PRODUCTION_URL", default="localhost,127.0.0.1"),
+)
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -45,8 +52,14 @@ DATABASES = {
         "PASSWORD": env_str("POSTGRES_PASSWORD", default="countersign_app" if DEBUG else None),
         "HOST": env_str("POSTGRES_HOST", default="localhost"),
         "PORT": env_int("POSTGRES_PORT", default=5432),
-        # A database that does not answer must not hold a request for long.
-        "OPTIONS": {"connect_timeout": 3},
+        "OPTIONS": {
+            # A database that does not answer must not hold a request for long, but one that
+            # sleeps needs a moment to wake up.
+            "connect_timeout": 5,
+            # Online, the database must prove who it is before it gets our password.
+            "sslmode": env_str("POSTGRES_SSLMODE", default="prefer" if DEBUG else "verify-full"),
+            "sslrootcert": certifi.where(),
+        },
     }
 }
 
@@ -68,7 +81,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # How many of our own proxies stand in front of this server. Only they may say who the visitor
 # is and whether the visitor uses HTTPS. If this is too high, visitors can fake their address.
-TRUSTED_PROXIES = env_int("DJANGO_TRUSTED_PROXIES", default=0)
+# Vercel replaces whatever a visitor sends in these headers, so there it is always one.
+TRUSTED_PROXIES = env_int("DJANGO_TRUSTED_PROXIES", default=1 if ON_VERCEL else 0)
 if TRUSTED_PROXIES:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

@@ -1,0 +1,80 @@
+# Puts the site online: first the database, then the code. See docs/hosting.md.
+name: Release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway through a migration.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Database, then site
+    # A pull request can also come from a branch called main, in somebody's copy.
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run: { working-directory: backend }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Is there anything to release?
+        id: plan
+        env:
+          HOST: ${{ secrets.DATABASE_HOST }}
+          TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$HOST" ]; then
+            echo "::notice::Hosting isn't set up yet, so nothing was released. See docs/hosting.md."
+            exit 0
+          fi
+          # Vercel always takes the newest commit. If that isn't the tested one, its own CI run
+          # will start this again.
+          newest="$(curl --fail --silent --show-error --header "Authorization: Bearer $TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/commits/main" | jq --raw-output .sha)"
+          if [ "$newest" != "$(git rev-parse HEAD)" ]; then
+            echo "::notice::main has moved on, so the next run releases it."
+            exit 0
+          fi
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
+        if: steps.plan.outputs.go
+      - if: steps.plan.outputs.go
+        run: uv sync --frozen --no-dev
+      - name: Update the database, as the owner of its tables
+        if: steps.plan.outputs.go
+        env:
+          DJANGO_SECRET_KEY: not used by this command
+          POSTGRES_HOST: ${{ secrets.DATABASE_HOST }}
+          POSTGRES_DB: neondb
+          POSTGRES_USER: neondb_owner
+          POSTGRES_PASSWORD: ${{ secrets.DATABASE_OWNER_PASSWORD }}
+          APP_DB_USER: countersign_app
+          APP_DB_PASSWORD: ${{ secrets.DATABASE_APP_PASSWORD }}
+        run: uv run --no-sync python manage.py prepare_database
+      - name: Ask Vercel for a new version of the site
+        if: steps.plan.outputs.go
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::The database is ready. VERCEL_DEPLOY_HOOK isn't set, so the site stays as it is."
+            exit 0
+          fi
+          # Without --show-error, because a message could contain the secret address.
+          curl --fail --silent --output /dev/null --retry 3 --request POST "$HOOK"
+          echo "Vercel is building it now. Its dashboard shows the result."

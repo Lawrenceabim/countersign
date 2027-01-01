@@ -13,11 +13,12 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.audit.models import AuditEvent
 from apps.tenancy.models import Invitation, Membership, Organisation
 from apps.tenancy.permissions import Role
 from apps.tenancy.services import Refused, create_organisation, remove_member
 
-from .conftest import without_number
+from .conftest import as_server, without_number
 
 pytestmark = pytest.mark.django_db
 
@@ -361,3 +362,47 @@ def test_create_organisation_command() -> None:
         call_command("create_organisation", "Northwind", "nobody@example.com")
     with pytest.raises(CommandError, match="characters"):
         call_command("create_organisation", " ", "ada@example.com")
+
+
+# --- an organisation whose administrator has no account yet
+
+
+def test_a_command_starts_an_organisation_with_a_link_instead_of_a_password(
+    client: Client,
+) -> None:
+    out = StringIO()
+    with as_server():
+        call_command(
+            "start_organisation", "Northwind", "Ada@Example.com", "https://x.test/", stdout=out
+        )
+    link = out.getvalue().splitlines()[0]
+    assert link.startswith("https://x.test/invitation#")
+
+    token = link.partition("#")[2]
+    answer = send(
+        client, "post", "invitations/accept", {"token": token, "name": "Ada", "password": PASSWORD}
+    )
+    assert answer.status_code == 200
+    member = Membership.objects.get(user__email="ada@example.com")
+    assert (member.organisation.name, member.roles) == ("Northwind", [Role.ADMIN])
+    events = AuditEvent.objects.filter(organisation=member.organisation).order_by("created_at")
+    assert {event.event for event in events} == {
+        "organisation.created",
+        "invitation.created",
+        "member.joined",
+        "account.signed_in",
+    }
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ("  ", "ada@example.com", "https://x.test"),
+        ("Northwind", "ada", "https://x.test"),
+        ("Northwind", "ada@example.com", "x.test"),
+    ],
+)
+def test_that_command_checks_what_it_is_given(arguments: tuple[str, str, str]) -> None:
+    with pytest.raises(CommandError):
+        call_command("start_organisation", *arguments)
+    assert not Organisation.objects.exists()

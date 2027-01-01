@@ -1,6 +1,9 @@
+import json
 import os
+import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
@@ -37,20 +40,48 @@ def test_lists_ignore_spaces_and_empty_items(monkeypatch: pytest.MonkeyPatch) ->
     assert env_list("SAMPLE", default="") == ["a", "b"]
 
 
-def test_production_cookies_are_locked_to_https_and_this_site() -> None:
-    """Starts a second Python, because settings are read once."""
-    environment = {
-        **os.environ,
-        "DJANGO_DEBUG": "false",
+def settings_with(expression: str, **environment: str) -> str:
+    """Starts a second Python without debug mode, because settings are read once."""
+    values = {
+        **{name: value for name, value in os.environ.items() if not name.startswith("DJANGO_")},
         "DJANGO_SECRET_KEY": "for-this-test-only",
         "POSTGRES_PASSWORD": "unused",
+        **environment,
     }
-    script = (
-        "from config import settings as s;"
-        "print(s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE,"
-        " s.SESSION_COOKIE_NAME, s.CSRF_COOKIE_NAME)"
-    )
     result = subprocess.run(  # noqa: S603 - our own command
-        [sys.executable, "-c", script], env=environment, capture_output=True, text=True, check=True
+        [sys.executable, "-c", f"from config import settings as s; print({expression})"],
+        env=values,
+        capture_output=True,
+        text=True,
+        check=True,
     )
-    assert result.stdout.split() == ["True", "True", "__Host-session", "__Host-csrf"]
+    return result.stdout.strip()
+
+
+def test_production_cookies_are_locked_to_https_and_this_site() -> None:
+    names = (
+        "s.SESSION_COOKIE_SECURE, s.CSRF_COOKIE_SECURE, s.SESSION_COOKIE_NAME, s.CSRF_COOKIE_NAME"
+    )
+    assert settings_with(names) == "True True __Host-session __Host-csrf"
+
+
+def test_production_checks_who_the_database_is() -> None:
+    assert settings_with("s.DATABASES['default']['OPTIONS']['sslmode']") == "verify-full"
+
+
+def test_vercel_says_which_address_is_ours() -> None:
+    names = "s.ALLOWED_HOSTS, s.TRUSTED_PROXIES"
+    assert settings_with(names) == "['localhost', '127.0.0.1'] 0"
+    vercel = {"VERCEL": "1", "VERCEL_PROJECT_PRODUCTION_URL": "countersign.vercel.app"}
+    assert settings_with(names, **vercel) == "['countersign.vercel.app'] 1"
+
+
+def test_vercel_and_nginx_send_the_same_security_headers() -> None:
+    root = Path(__file__).parents[2]
+    vercel = json.loads((root / "vercel.json").read_text())["headers"]
+    nginx = (root / "frontend/nginx.conf").read_text()
+    assert [rule["source"] for rule in vercel] == ["/(.*)"]
+    assert {header["key"]: header["value"] for header in vercel[0]["headers"]} == {
+        name: value.strip('"')
+        for name, value in re.findall(r"add_header (\S+) (.+) always;", nginx)
+    }
