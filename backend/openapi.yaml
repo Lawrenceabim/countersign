@@ -491,6 +491,47 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/classification:
+    post:
+      operationId: organisations_reviews_classification_create
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Classify'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/reviews/{review_id}/decision:
     get:
       operationId: organisations_reviews_decision_retrieve
@@ -741,6 +782,47 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/reviews/{review_id}/screening:
+    put:
+      operationId: organisations_reviews_screening_update
+      description: The services check the right, because it depends on the owner and
+        on the state.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Screening'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/reviews/{review_id}/submit:
     post:
       operationId: organisations_reviews_submit_create
@@ -816,6 +898,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/screening-questions:
+    get:
+      operationId: organisations_screening_questions_list
+      description: The questions about the EU AI Act. They are the same for everyone.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Question'
           description: ''
         default:
           description: An error
@@ -1258,10 +1370,29 @@ components:
       - read_audit_log
       - manage_members
       type: string
+    Answered:
+      type: object
+      properties:
+        question:
+          type: string
+        answer:
+          type: string
+      required:
+      - answer
+      - question
     Answering:
       enum:
       - ok
       - unavailable
+      type: string
+    AnyLevel:
+      enum:
+      - prohibited
+      - high
+      - transparency
+      - minimal
+      - outside
+      - unclear
       type: string
     Assessment:
       type: object
@@ -1361,7 +1492,7 @@ components:
       - has_older
     Basis:
       type: object
-      description: What `decide_review` froze. Only for the description of the API.
+      description: What `decide_review` froze. Format 1 had no classification.
       properties:
         format:
           type: integer
@@ -1373,6 +1504,10 @@ components:
           $ref: '#/components/schemas/BasisDescription'
         assessment:
           $ref: '#/components/schemas/Sent'
+        classification:
+          oneOf:
+          - $ref: '#/components/schemas/Classification'
+          - type: 'null'
         submitted_by:
           type: string
         submitted_at:
@@ -1466,6 +1601,88 @@ components:
       - name
       - owner
       - stage
+    Classification:
+      type: object
+      description: '`duties` belong to the confirmed level, or to the suggested one
+        before that.'
+      properties:
+        rules:
+          type: string
+        source:
+          type: string
+        text_of:
+          type: string
+          format: date
+        level:
+          $ref: '#/components/schemas/AnyLevel'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        open:
+          type: array
+          items:
+            type: string
+        notes:
+          type: array
+          items:
+            type: string
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Answered'
+        confirmed:
+          oneOf:
+          - $ref: '#/components/schemas/Confirmed'
+          - type: 'null'
+        duties:
+          type: array
+          items:
+            $ref: '#/components/schemas/Duty'
+      required:
+      - answers
+      - confirmed
+      - duties
+      - findings
+      - level
+      - notes
+      - open
+      - rules
+      - source
+      - text_of
+    Classify:
+      type: object
+      description: The reason is needed if the level isn't the suggested one.
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        level:
+          $ref: '#/components/schemas/Level'
+        reason:
+          type: string
+          maxLength: 2000
+      required:
+      - based_on
+      - level
+      - reason
+    Confirmed:
+      type: object
+      properties:
+        level:
+          $ref: '#/components/schemas/Level'
+        reason:
+          type: string
+        by:
+          type: string
+        at:
+          type: string
+          format: date-time
+      required:
+      - at
+      - by
+      - level
+      - reason
     Decide:
       type: object
       description: '`valid_until` is the last day of an approval. A rejection has
@@ -1505,11 +1722,17 @@ components:
           readOnly: true
         version:
           type: integer
+        level:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/Level'
+          - $ref: '#/components/schemas/NullEnum'
         standing:
           allOf:
           - $ref: '#/components/schemas/StandingEnum'
           readOnly: true
       required:
+      - level
       - outcome
       - standing
       - valid_until
@@ -1551,6 +1774,20 @@ components:
       - reason
       - regions
       - vendor
+    Duty:
+      type: object
+      properties:
+        article:
+          type: string
+        text:
+          type: string
+        since:
+          type: string
+          format: date
+      required:
+      - article
+      - since
+      - text
     Ended:
       type: object
       properties:
@@ -1575,6 +1812,22 @@ components:
       - in_use_since
       - name
       - stage
+    Finding:
+      type: object
+      properties:
+        level:
+          $ref: '#/components/schemas/AnyLevel'
+        question:
+          type: string
+        article:
+          type: string
+        text:
+          type: string
+      required:
+      - article
+      - level
+      - question
+      - text
     Health:
       type: object
       properties:
@@ -1631,6 +1884,14 @@ components:
           format: uuid
       required:
       - organisation_id
+    Level:
+      enum:
+      - prohibited
+      - high
+      - transparency
+      - minimal
+      - outside
+      type: string
     Member:
       type: object
       properties:
@@ -1661,6 +1922,7 @@ components:
       - oversight
       - limits
       - informed
+      - screening
       - risks
       type: string
     Move:
@@ -1684,8 +1946,15 @@ components:
       - submit
       - return
       - withdraw
+      - classify
       - approve
       - reject
+      type: string
+    NeedsEnum:
+      enum:
+      - always
+      - scope
+      - area
       type: string
     NewInvitation:
       type: object
@@ -1713,6 +1982,21 @@ components:
       - id
       - roles
       - token
+    NullEnum:
+      type: 'null'
+    Option:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        article:
+          type: string
+      required:
+      - article
+      - id
+      - text
     Organisation:
       type: object
       description: An organisation as one member sees it.
@@ -1798,6 +2082,32 @@ components:
       - has_account
       - organisation
       - roles
+    Question:
+      type: object
+      description: Without options it is a yes or no question. "I don't know" is always
+        possible.
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        article:
+          type: string
+        help:
+          type: string
+        needs:
+          $ref: '#/components/schemas/NeedsEnum'
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/Option'
+      required:
+      - article
+      - help
+      - id
+      - needs
+      - options
+      - text
     Record:
       type: object
       description: The result of a review, and what it is worth today.
@@ -1814,6 +2124,11 @@ components:
           readOnly: true
         version:
           type: integer
+        level:
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/Level'
+          - $ref: '#/components/schemas/NullEnum'
         standing:
           allOf:
           - $ref: '#/components/schemas/StandingEnum'
@@ -1834,6 +2149,7 @@ components:
       - basis
       - digest
       - intact
+      - level
       - outcome
       - standing
       - valid_until
@@ -1959,6 +2275,20 @@ components:
           items:
             $ref: '#/components/schemas/Step'
           readOnly: true
+        screening:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              maxLength: 40
+            maxItems: 20
+          readOnly: true
+        classification:
+          oneOf:
+          - $ref: '#/components/schemas/Classification'
+          - type: 'null'
+          readOnly: true
         decision:
           oneOf:
           - $ref: '#/components/schemas/Decision'
@@ -1975,6 +2305,7 @@ components:
             $ref: '#/components/schemas/MovesEnum'
           readOnly: true
       required:
+      - classification
       - created_at
       - decision
       - description
@@ -1989,6 +2320,7 @@ components:
       - owner
       - revision
       - risks
+      - screening
       - started_by
       - state
       - steps
@@ -2101,9 +2433,28 @@ components:
           maxItems: 5
       required:
       - roles
+    Screening:
+      type: object
+      description: '`based_on` is the revision that was on the person''s screen.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        answers:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+              maxLength: 40
+            maxItems: 20
+      required:
+      - answers
+      - based_on
     Sent:
       type: object
-      description: The assessment as it was when somebody sent it.
+      description: The assessment as it was when somebody sent it. The first ones
+        had no classification.
       properties:
         need:
           type: string
@@ -2117,6 +2468,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SentRisk'
+        classification:
+          $ref: '#/components/schemas/Suggestion'
       required:
       - informed
       - limits
@@ -2239,6 +2592,45 @@ components:
       required:
       - based_on
       - version
+    Suggestion:
+      type: object
+      description: What the rules suggest. It names the rules, and the text of the
+        law with its date.
+      properties:
+        rules:
+          type: string
+        source:
+          type: string
+        text_of:
+          type: string
+          format: date
+        level:
+          $ref: '#/components/schemas/AnyLevel'
+        findings:
+          type: array
+          items:
+            $ref: '#/components/schemas/Finding'
+        open:
+          type: array
+          items:
+            type: string
+        notes:
+          type: array
+          items:
+            type: string
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Answered'
+      required:
+      - answers
+      - findings
+      - level
+      - notes
+      - open
+      - rules
+      - source
+      - text_of
     System:
       type: object
       properties:

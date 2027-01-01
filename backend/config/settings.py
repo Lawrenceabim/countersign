@@ -124,6 +124,8 @@ SPECTACULAR_SETTINGS = {
         "ReviewState": "apps.reviews.models.State.choices",
         "StepKind": "apps.reviews.models.Kind.choices",
         "Outcome": "apps.reviews.models.Outcome.choices",
+        "AnyLevel": "apps.reviews.serializers.LEVELS",
+        "Level": "apps.reviews.serializers.CONFIRMED",
         "Severity": "apps.reviews.models.Severity.choices",
     },
     "POSTPROCESSING_HOOKS": [

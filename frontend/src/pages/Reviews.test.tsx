@@ -48,6 +48,8 @@ const DRAFT: Review = {
   ...ANSWERS,
   risks: [RISK],
   steps: [],
+  screening: {},
+  classification: null,
   decision: null,
   missing: [],
   moves: ["edit", "submit", "withdraw"],
@@ -265,6 +267,7 @@ const APPROVED: Decision = {
   outcome: "approved",
   valid_until: "2028-01-01",
   version: 1,
+  level: "high",
   standing: "approved",
 };
 
@@ -398,6 +401,7 @@ describe("the overview", () => {
       outcome: "rejected",
       valid_until: null,
       version: 1,
+      level: null,
       standing: "rejected",
     };
     const all = [

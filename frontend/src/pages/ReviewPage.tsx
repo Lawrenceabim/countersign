@@ -5,9 +5,12 @@ import {
   ALL_QUESTIONS,
   type Answers,
   addRisk,
+  answerScreening,
   changedSince,
   changeRisk,
+  classify,
   decide,
+  levelWords,
   review as load,
   plainDay,
   QUESTIONS,
@@ -23,17 +26,29 @@ import {
   writeAnswers,
 } from "../api/reviews";
 import { ALL_PARTS, PARTS } from "../api/systems";
+import { Answered, Levels, WhyLevel } from "../components/ActLevel";
 import { EditForm, Fact } from "../components/editing";
 import { FormMessage, linkButton, primaryButton, quietButton } from "../components/form";
 import { Notice } from "../components/Layout";
 import { PageHeading } from "../components/PageHeading";
 import { AnswersForm, ApproveForm, NoteForm, RiskForm } from "../components/reviewForms";
+import { ClassifyForm, ScreeningForm } from "../components/screeningForms";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
 
 const moment = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeStyle: "short" });
 
 type Editing =
-  | { what: "answers" | "new risk" | "return" | "withdraw" | "approve" | "reject" }
+  | {
+      what:
+        | "answers"
+        | "screening"
+        | "classify"
+        | "new risk"
+        | "return"
+        | "withdraw"
+        | "approve"
+        | "reject";
+    }
   | { what: "risk" | "remove"; risk: string };
 
 export function ReviewPage() {
@@ -251,9 +266,56 @@ export function ReviewPage() {
                   className={linkButton}
                   onClick={() => edit({ what: "answers" })}
                 >
-                  {review.missing.some((part) => part !== "risks")
+                  {review.missing.some((part) => part in QUESTIONS)
                     ? "Write the assessment"
                     : "Edit the assessment"}
+                </button>
+              )}
+            </section>
+          )}
+          {editing?.what === "screening" ? (
+            <ScreeningForm
+              {...form}
+              send={(answers, based_on) => answerScreening(ids, { answers, based_on })}
+              onSaved={saved("Saved the answers about the EU AI Act.")}
+            />
+          ) : editing?.what === "classify" && review.classification ? (
+            <ClassifyForm
+              suggestion={review.classification}
+              send={(body) => act((based_on) => classify(ids, { ...body, based_on }))}
+              onSaved={saved("Confirmed the level under the EU AI Act.")}
+              onCancel={close}
+            />
+          ) : (
+            <section>
+              <h2 className="text-3xl">EU AI Act</h2>
+              {review.classification ? (
+                <>
+                  <Levels found={review.classification} />
+                  {offers("classify") && (
+                    <button
+                      type="button"
+                      className={`mt-5 ${review.classification.confirmed ? linkButton : primaryButton}`}
+                      onClick={() => edit({ what: "classify" })}
+                    >
+                      {review.classification.confirmed ? "Change the level" : "Confirm the level"}
+                    </button>
+                  )}
+                  <WhyLevel found={review.classification} />
+                  <Answered answers={review.classification.answers} />
+                </>
+              ) : (
+                <p className="mt-4 text-copper text-lg">No questions answered yet</p>
+              )}
+              {offers("edit") && (
+                <button
+                  type="button"
+                  className={linkButton}
+                  onClick={() => edit({ what: "screening" })}
+                >
+                  {review.missing.includes("screening")
+                    ? "Answer the questions"
+                    : "Change the answers"}
                 </button>
               )}
             </section>
@@ -396,6 +458,7 @@ function Situation({ review }: { review: Review }) {
             approved like this. Ask for changes, so that the owner sends the new one.
           </p>
         )}
+        {say(levelStep(review))}
         {!owner && say("Nobody looks after this system, so it can’t be approved.")}
         {allowed_actions.includes("decide_review") &&
           !review.moves.includes("reject") &&
@@ -417,7 +480,13 @@ function Situation({ review }: { review: Review }) {
           {say("Still needed before it can be sent:")}
           <ul className="mt-2 grid gap-1 text-copper">
             {review.missing.map((part) => (
-              <li key={part}>{part === "risks" ? "At least one risk" : QUESTIONS[part][0]}</li>
+              <li key={part}>
+                {part === "risks"
+                  ? "At least one risk"
+                  : part === "screening"
+                    ? "All questions about the EU AI Act"
+                    : QUESTIONS[part][0]}
+              </li>
             ))}
           </ul>
         </>
@@ -430,6 +499,17 @@ function Situation({ review }: { review: Review }) {
         )}
     </>
   );
+}
+
+/** What the level means for the next step. */
+function levelStep({ classification: found }: Review): string {
+  if (!found)
+    return "There were no questions about the EU AI Act when this was sent. Ask for changes, so that the owner answers them.";
+  if (!found.confirmed)
+    return "A reviewer has to confirm the level under the EU AI Act before anyone can approve it.";
+  if (found.confirmed.level === "prohibited")
+    return `${found.confirmed.by} found that this is a prohibited practice, so it can’t be approved.`;
+  return `${found.confirmed.by} confirmed the level under the EU AI Act, so an approver can decide.`;
 }
 
 export function AnswerList({ answers }: { answers: Answers }) {
@@ -513,6 +593,14 @@ function Entry({ step, before }: { step: Step; before?: Step }) {
           <div className="mt-3 bg-night p-5">
             <p className="text-stone">With version {step.version} of the description.</p>
             <AnswerList answers={step.content} />
+            {step.content.classification && (
+              <>
+                <p className="mt-5 font-semibold">
+                  Suggested level: {levelWords(step.content.classification.level)[0]}
+                </p>
+                <Answered answers={step.content.classification.answers} />
+              </>
+            )}
             <ul>
               {step.content.risks.map((risk, i) => (
                 // The list of a submission never changes.

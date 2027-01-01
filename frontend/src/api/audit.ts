@@ -1,6 +1,8 @@
 import { call } from "./client";
 import { ROLES, type Role, roleNames } from "./organisations";
 import {
+  type Classification,
+  levelWords,
   plainDay,
   QUESTIONS,
   type Question,
@@ -35,6 +37,9 @@ const partNames = (parts: unknown) =>
 
 const severityName = (severity: unknown) =>
   (SEVERITY[severity as Severity]?.[0] ?? String(severity)).toLowerCase();
+
+const levelName = (level: unknown) =>
+  levelWords(level as Classification["level"])?.[0] ?? String(level);
 
 const stageName = (stage: unknown) => STAGES[stage as Stage] ?? String(stage);
 
@@ -89,6 +94,12 @@ export function describe({ event, person, changes }: AuditEvent): string {
       return `started a review of ${system}`;
     case "review.assessed":
       return `wrote in the assessment of ${system}: ${partNames(changes.parts?.[1])}`;
+    case "review.screened":
+      return `answered the questions about the EU AI Act for ${system}. Suggested level: “${levelName(changes.level?.[1])}”`;
+    case "review.classified":
+      return changes.level?.[0] === changes.level?.[1]
+        ? `confirmed the EU AI Act level of ${system}: “${levelName(changes.level?.[1])}”`
+        : `set the EU AI Act level of ${system} to “${levelName(changes.level?.[1])}”. Suggested was “${levelName(changes.level?.[0])}”`;
     case "review.risk_added":
       return `added a ${severityName(changes.severity?.[1])} risk to the review of ${system}`;
     case "review.risk_changed":

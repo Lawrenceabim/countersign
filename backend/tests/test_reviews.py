@@ -27,6 +27,22 @@ ANSWERS = {
     "limits": "Weak with career breaks.",
     "informed": "The job advert says so.",
 }
+SCREENING = {
+    "is_ai": ["yes"],
+    "in_eu": ["yes"],
+    "excluded": ["no"],
+    "provider": ["no"],
+    "practice": ["none"],
+    "product": ["no"],
+    "area": ["work"],
+    "profiling": ["yes"],
+    "minor": ["no"],
+    "documented": ["no"],
+    "public": ["no"],
+    "talks": ["no"],
+    "fakes": ["no"],
+    "publishes": ["no"],
+}
 RISK = {
     "harm": "Suitable people are sorted out.",
     "who": "Applicants with career breaks",
@@ -76,10 +92,14 @@ class Desk:
 
     def write(self) -> None:
         assert self.do("put", "assessment", **ANSWERS).status_code == 200
+        assert self.do("put", "screening", answers=SCREENING).status_code == 200
         assert self.do("post", "risks", **RISK).status_code == 201
 
     def submit(self) -> Any:
         return self.do("post", "submit", version=self.seen["description"]["number"])
+
+    def classify(self, level: str = "high", reason: str = "") -> Any:
+        return self.do("post", "classification", level=level, reason=reason)
 
     def decide(self, **other: Any) -> Any:
         body = {"outcome": "approved", "reason": "People decide.", "valid_until": in_days(365)}
@@ -99,7 +119,7 @@ def test_from_the_start_to_the_second_submission(
     desk: Desk, owner: Membership, reviewer: Membership, system: AISystem
 ) -> None:
     assert desk.seen["state"] == "draft"
-    assert desk.seen["missing"] == ["need", "oversight", "limits", "informed", "risks"]
+    assert desk.seen["missing"] == ["need", "oversight", "limits", "informed", "screening", "risks"]
     early = desk.submit()
     assert (early.status_code, early.json()["code"]) == (400, "incomplete")
 
@@ -108,7 +128,7 @@ def test_from_the_start_to_the_second_submission(
     assert (desk.seen["state"], desk.seen["moves"]) == ("in_review", [])
 
     rita = Desk(reviewer, desk.seen["id"])
-    assert rita.seen["moves"] == ["return"]
+    assert rita.seen["moves"] == ["return", "classify"]
     assert rita.do("post", "return", note=" ").status_code == 400
     assert rita.do("post", "return", note="Who checks the checkers?").status_code == 200
 
@@ -129,6 +149,7 @@ def test_from_the_start_to_the_second_submission(
     ]
     assert (back["by"], back["note"], back["content"]) == ("Rita", "Who checks the checkers?", None)
     # What Rita read the first time is still there.
+    assert first["content"].pop("classification")["level"] == "high"
     assert first["content"] == {**ANSWERS, "risks": [RISK]}
     assert second["content"]["oversight"] == better["oversight"]
 
@@ -136,6 +157,7 @@ def test_from_the_start_to_the_second_submission(
     assert [entry.event for entry in log] == [
         "review.started",
         "review.assessed",
+        "review.screened",
         "review.risk_added",
         "review.submitted",
         "review.returned",
@@ -154,6 +176,7 @@ def test_nobody_edits_what_a_reviewer_is_reading(desk: Desk, reviewer: Membershi
         for method, rest, body in (
             ("put", "assessment", ANSWERS),
             ("post", "risks", RISK),
+            ("put", "screening", {"answers": SCREENING}),
             ("put", f"risks/{risk}", RISK),
             ("post", "withdraw", {"note": ""}),
         ):
@@ -175,6 +198,7 @@ def test_every_move_in_every_state(
     if state in (State.CHANGES_REQUESTED, State.WITHDRAWN):
         rita.do("post", "return", note="Why?")
     if state == State.DECIDED:
+        rita.classify()
         paul = Desk(join(owner.organisation, "Paul", Role.APPROVER), desk.seen["id"])
         assert paul.decide().status_code == 200
     if state == State.WITHDRAWN:
@@ -184,17 +208,19 @@ def test_every_move_in_every_state(
     assert desk.seen["state"] == state
     writing = state in (State.DRAFT, State.CHANGES_REQUESTED)
     assert desk.seen["moves"] == (["edit", "submit", "withdraw"] if writing else [])
-    expected = ["edit", "withdraw"] if writing else ["return"] if state == State.IN_REVIEW else []
+    expected = ["edit", "withdraw"] if writing else []
+    if state == State.IN_REVIEW:
+        expected = ["return", "classify"]
     assert rita.seen["moves"] == expected
-    assert len(MOVES) == 6
+    assert len(MOVES) == 7
 
 
 @pytest.mark.parametrize(
     ("role", "offered"),
     [
         (Role.CONTRIBUTOR, {"draft": [], "in_review": []}),
-        (Role.REVIEWER, {"draft": ["edit", "withdraw"], "in_review": ["return"]}),
-        (Role.APPROVER, {"draft": [], "in_review": ["return", "approve", "reject"]}),
+        (Role.REVIEWER, {"draft": ["edit", "withdraw"], "in_review": ["return", "classify"]}),
+        (Role.APPROVER, {"draft": [], "in_review": ["return", "reject"]}),
         (Role.AUDITOR, {"draft": [], "in_review": []}),
         (Role.ADMIN, {"draft": [], "in_review": []}),
     ],
@@ -212,6 +238,8 @@ def test_who_may_do_what(
         for move, method, rest, body in (
             ("edit", "put", "assessment", ANSWERS),
             ("submit", "post", "submit", {"version": 1}),
+            ("edit", "put", "screening", {"answers": SCREENING}),
+            ("classify", "post", "classification", {"level": "high", "reason": ""}),
             ("return", "post", "return", {"note": "Why?"}),
         ):
             if move not in offered[state]:
@@ -300,6 +328,7 @@ def test_saving_the_same_again_changes_nothing(desk: Desk) -> None:
     desk.write()
     before = desk.seen["revision"]
     desk.do("put", "assessment", **ANSWERS)
+    desk.do("put", "screening", answers=SCREENING)
     desk.do("put", f"risks/{desk.seen['risks'][0]['id']}", **RISK)
     assert desk.seen["revision"] == before
 

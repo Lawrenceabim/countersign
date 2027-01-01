@@ -7,6 +7,7 @@ from django.db import IntegrityError, ProgrammingError, connection, transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditEvent
+from apps.classification.rules import RULES
 from apps.registry.models import AISystem
 from apps.registry.services import Outdated, assign_owner, describe_system
 from apps.reviews.models import Decision, Review, Step
@@ -47,7 +48,14 @@ def desk(owner: Membership, system: AISystem) -> Desk:
 
 
 @pytest.fixture
-def paul(org: Organisation, desk: Desk) -> Desk:
+def rita(org: Organisation, desk: Desk) -> Desk:
+    return Desk(join(org, "Rita", Role.REVIEWER), desk.seen["id"])
+
+
+@pytest.fixture
+def paul(org: Organisation, desk: Desk, rita: Desk) -> Desk:
+    """An approver, after a reviewer confirmed the level."""
+    assert rita.classify().status_code == 200
     return Desk(join(org, "Paul", Role.APPROVER), desk.seen["id"])
 
 
@@ -62,13 +70,17 @@ def test_an_old_record_still_shows_what_was_approved(
     until = in_days(365)
     assert paul.decide(valid_until=until).status_code == 200
     assert (paul.seen["state"], paul.seen["moves"]) == ("decided", [])
-    approved = {"outcome": "approved", "valid_until": until, "version": 1}
+    approved = {"outcome": "approved", "valid_until": until, "version": 1, "level": "high"}
     assert paul.seen["decision"] == {**approved, "standing": "approved"}
 
     before = record(desk)
     assert before["intact"]
     basis = before["basis"]
     assert basis["assessment"] == {**ANSWERS, "risks": [RISK]}
+    level = basis["classification"]
+    assert (level["level"], level["confirmed"]["level"]) == ("high", "high")
+    assert (level["confirmed"]["by"], level["rules"]) == ("Rita", RULES)
+    assert "Article 26(2)" in [duty["article"] for duty in level["duties"]]
     assert (basis["submitted_by"], basis["decided_by"]) == ("Olga", "Paul")
     assert basis["reason"] == "People decide."
 
@@ -151,6 +163,8 @@ def test_two_approvers_at_the_same_moment() -> None:
     desk = Desk(owner, start_review(owner, make(owner, owner).pk).pk)
     desk.write()
     desk.submit()
+    rita = Desk(join(org, "Rita", Role.REVIEWER), desk.seen["id"])
+    rita.classify()
     start = threading.Barrier(2)
     outcomes: list[str] = []
 
@@ -160,7 +174,7 @@ def test_two_approvers_at_the_same_moment() -> None:
             decide_review(
                 actor,
                 Review.objects.get().pk,
-                based_on=desk.seen["revision"],
+                based_on=rita.seen["revision"],
                 outcome=outcome,
                 reason="x",
                 valid_until=timezone.now().date() if outcome == "approved" else None,

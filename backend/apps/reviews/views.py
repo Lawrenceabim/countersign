@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Any, ClassVar
 from uuid import UUID
 
@@ -11,6 +12,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.classification.rules import QUESTIONS
 from apps.core.errors import Problem
 from apps.registry.models import AISystem
 from apps.registry.services import Outdated
@@ -21,19 +23,24 @@ from .models import Decision, Review, Risk, Step
 from .serializers import (
     AssessmentSerializer,
     BasedOnSerializer,
+    ClassifySerializer,
     DecideSerializer,
+    QuestionSerializer,
     RecordSerializer,
     ReturnSerializer,
     ReviewListSerializer,
     ReviewRowSerializer,
     ReviewSerializer,
+    ScreeningSerializer,
     SubmitSerializer,
     WithdrawSerializer,
     WriteRiskSerializer,
 )
 from .services import (
     add_risk,
+    answer_screening,
     change_risk,
+    classify_review,
     decide_review,
     may_start,
     remove_risk,
@@ -139,6 +146,31 @@ class AssessmentView(ReviewsBase):
     @extend_schema(request=AssessmentSerializer, responses=ReviewSerializer)
     def put(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
         return self.change(write_assessment, AssessmentSerializer(data=request.data), review_id)
+
+
+class QuestionsView(ReviewsBase):
+    actions: ClassVar[dict[str, Action]] = {"GET": Action.VIEW}
+
+    @extend_schema(responses=QuestionSerializer(many=True))
+    def get(self, request: Request, organisation_id: UUID) -> Response:
+        """The questions about the EU AI Act. They are the same for everyone."""
+        return Response([asdict(question) for question in QUESTIONS])
+
+
+class ScreeningView(ReviewsBase):
+    actions: ClassVar[dict[str, Action]] = {"PUT": Action.VIEW}
+
+    @extend_schema(request=ScreeningSerializer, responses=ReviewSerializer)
+    def put(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
+        return self.change(answer_screening, ScreeningSerializer(data=request.data), review_id)
+
+
+class ClassificationView(ReviewsBase):
+    actions: ClassVar[dict[str, Action]] = {"POST": Action.CONFIRM_CLASSIFICATION}
+
+    @extend_schema(request=ClassifySerializer, responses=ReviewSerializer)
+    def post(self, request: Request, organisation_id: UUID, review_id: UUID) -> Response:
+        return self.change(classify_review, ClassifySerializer(data=request.data), review_id)
 
 
 class RisksView(ReviewsBase):

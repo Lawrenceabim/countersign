@@ -15,7 +15,7 @@ import {
 import { EditForm } from "./editing";
 import { Field, Select, TextArea } from "./form";
 
-type Props<T> = {
+export type Props<T> = {
   review: Review;
   /** Sends it, based on a revision. */
   send: (value: T, based_on: number) => Promise<Review>;
@@ -31,7 +31,7 @@ type Labels = Record<string, readonly [string, string]>;
  * nothing to do with this form: somebody added a risk while this person wrote an answer. Then it is
  * sent again. Only if the same words changed does the person see them and decide.
  */
-function useMerge<T extends Words>(
+export function useMerge<T extends Words>(
   { review, send, reload }: Pick<Props<T>, "review" | "send" | "reload">,
   pick: (review: Review) => T | undefined,
 ) {
@@ -57,7 +57,16 @@ function useMerge<T extends Words>(
   return { save, theirs };
 }
 
-function Theirs({ words, labels }: { words?: Words; labels: Labels }) {
+export function Theirs({
+  words,
+  labels,
+  say = (_, text) => text,
+}: {
+  words?: Words;
+  labels: Labels;
+  /** Turns a saved value into words. */
+  say?: (name: string, value: string) => string;
+}) {
   if (!words) return null;
   return (
     <section aria-label="Saved by somebody else" className="border border-stone/60 p-5">
@@ -69,7 +78,7 @@ function Theirs({ words, labels }: { words?: Words; labels: Labels }) {
           <div key={name}>
             <dt className="font-semibold">{labels[name]?.[0]}</dt>
             <dd className="mt-1 whitespace-pre-line break-words text-stone">
-              {name === "severity" ? SEVERITY[text as Severity][0] : text || "Nothing"}
+              {say(name, text) || "Nothing"}
             </dd>
           </div>
         ))}
@@ -145,7 +154,11 @@ export function RiskForm({ saved, ...props }: Props<Risk> & { saved?: SavedRisk 
     >
       {(error) => (
         <>
-          <Theirs words={theirs} labels={RISK_PARTS} />
+          <Theirs
+            words={theirs}
+            labels={RISK_PARTS}
+            say={(name, text) => (name === "severity" ? SEVERITY[text as Severity][0] : text)}
+          />
           <TextArea
             {...words("harm")}
             required

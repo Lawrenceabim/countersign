@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   decidedReviews,
+  LEVEL,
   OUTCOME,
   type ReviewRow,
   reviewsOf,
@@ -53,6 +54,9 @@ export function SystemReviews({ system, busy }: { system: System; busy: boolean 
           Version {decided.decision.version} of the description was approved. Somebody has to look
           at the new one.
         </p>
+      )}
+      {decided?.decision?.level && (
+        <p className="mt-1 text-stone">EU AI Act: {LEVEL[decided.decision.level][0]}</p>
       )}
       {decided && (
         <Link to={`/organisations/${id}/reviews/${decided.id}/decision`} className={linkButton}>

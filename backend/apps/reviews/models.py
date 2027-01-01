@@ -50,6 +50,9 @@ class Review(TenantOwned):
     oversight = models.TextField(max_length=2000, blank=True)
     limits = models.TextField(max_length=2000, blank=True)
     informed = models.TextField(max_length=2000, blank=True)
+    # The answers to the questions in apps/classification/rules.py. The default is in the database
+    # too, because the old version of the server still runs while this one is being deployed.
+    screening = models.JSONField(default=dict, db_default=models.Value({}, models.JSONField()))
 
     class Meta:
         constraints: ClassVar[list[models.BaseConstraint]] = [
@@ -134,6 +137,57 @@ class Step(TenantOwned):
 
     def __str__(self) -> str:
         return f"{self.review_id} {self.number} {self.kind}"
+
+
+def _not_by(person: str, name: str) -> models.CheckConstraint:
+    """Nobody confirms or decides something about their own system."""
+    return models.CheckConstraint(
+        condition=models.Q(**{person: None}) | ~models.Q(by=models.F(person)), name=name
+    )
+
+
+class Classification(TenantOwned):
+    """A reviewer's answer to the suggested level under the EU AI Act.
+
+    Each one is final. A reviewer who made a mistake adds another, and the newest counts.
+    """
+
+    review = models.ForeignKey(
+        Review, on_delete=models.PROTECT, related_name="classifications", db_constraint=False
+    )
+    submission = models.ForeignKey(
+        Step, on_delete=models.PROTECT, related_name="+", db_constraint=False
+    )
+    level = models.CharField(max_length=20)
+    suggested = models.CharField(max_length=20)
+    reason = models.TextField(max_length=2000, blank=True)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+
+    class Meta:
+        constraints: ClassVar[list[models.BaseConstraint]] = [
+            # "unclear" is a suggestion and never an answer.
+            models.CheckConstraint(
+                condition=models.Q(
+                    level__in=["prohibited", "high", "transparency", "minimal", "outside"]
+                ),
+                name="classification_level_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(level=models.F("suggested")) | ~models.Q(reason=""),
+                name="classification_change_has_reason",
+            ),
+            _not_by("submitted_by", "classification_not_by_submitter"),
+            _not_by("owner", "classification_not_by_owner"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.review_id} {self.level}"
 
 
 class Outcome(models.TextChoices):

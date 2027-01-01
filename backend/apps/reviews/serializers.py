@@ -4,15 +4,18 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.classification import rules
+from apps.classification.rules import Level
 from apps.registry.models import DESCRIPTION, Stage, SystemVersion
 from apps.registry.serializers import OwnerSerializer, VersionSerializer
 from apps.tenancy.models import Membership
 
-from .models import ANSWERS, WRITING, Decision, Outcome, Review, Risk, Severity, Step
+from .models import ANSWERS, WRITING, Decision, Kind, Outcome, Review, Risk, Severity, Step
 from .services import (
     LONGEST_APPROVAL,
     Move,
     Standing,
+    confirmed_level,
     digest,
     latest_version,
     missing,
@@ -20,7 +23,16 @@ from .services import (
     standing,
 )
 
+LEVELS = [(level.value, level.value) for level in Level]
+CONFIRMED = [pair for pair in LEVELS if pair[0] != Level.UNCLEAR]
+
 RISK = ("harm", "who", "severity", "treatment")
+
+
+class AnswersField(serializers.DictField):
+    """For each question, by its id, the chosen answers."""
+
+    child = serializers.ListField(child=serializers.CharField(max_length=40), max_length=20)
 
 
 class RiskSerializer(serializers.ModelSerializer[Risk]):
@@ -37,14 +49,60 @@ class SentRiskSerializer(serializers.Serializer[None]):
     treatment = serializers.CharField(allow_blank=True)
 
 
+class FindingSerializer(serializers.Serializer[None]):
+    level = serializers.ChoiceField(choices=LEVELS)
+    question = serializers.CharField()
+    article = serializers.CharField()
+    text = serializers.CharField()
+
+
+class AnsweredSerializer(serializers.Serializer[None]):
+    question = serializers.CharField()
+    answer = serializers.CharField(allow_blank=True)
+
+
+class DutySerializer(serializers.Serializer[None]):
+    article = serializers.CharField()
+    text = serializers.CharField()
+    since = serializers.DateField()
+
+
+class SuggestionSerializer(serializers.Serializer[None]):
+    """What the rules suggest. It names the rules, and the text of the law with its date."""
+
+    rules = serializers.CharField()
+    source = serializers.CharField()  # type: ignore[assignment]
+    text_of = serializers.DateField()
+    level = serializers.ChoiceField(choices=LEVELS)
+    findings = FindingSerializer(many=True)
+    open = serializers.ListField(child=serializers.CharField())
+    notes = serializers.ListField(child=serializers.CharField())
+    answers = AnsweredSerializer(many=True)
+
+
+class ConfirmedSerializer(serializers.Serializer[None]):
+    level = serializers.ChoiceField(choices=CONFIRMED)
+    reason = serializers.CharField(allow_blank=True)
+    by = serializers.CharField()
+    at = serializers.DateTimeField()
+
+
+class ClassificationSerializer(SuggestionSerializer):
+    """`duties` belong to the confirmed level, or to the suggested one before that."""
+
+    confirmed = ConfirmedSerializer(allow_null=True)
+    duties = DutySerializer(many=True)
+
+
 class SentSerializer(serializers.Serializer[None]):
-    """The assessment as it was when somebody sent it."""
+    """The assessment as it was when somebody sent it. The first ones had no classification."""
 
     need = serializers.CharField()
     oversight = serializers.CharField()
     limits = serializers.CharField()
     informed = serializers.CharField()
     risks = SentRiskSerializer(many=True)
+    classification = SuggestionSerializer(required=False)
 
 
 class MoveSerializer(serializers.ModelSerializer[Step]):
@@ -67,12 +125,19 @@ class DecisionSerializer(serializers.ModelSerializer[Decision]):
     """The result of a review, and what it is worth today."""
 
     version = serializers.IntegerField(source="submission.version.number")
+    level = serializers.SerializerMethodField()
     standing = serializers.SerializerMethodField()
 
     class Meta:
         model = Decision
-        fields = ("outcome", "valid_until", "version", "standing")
+        fields = ("outcome", "valid_until", "version", "level", "standing")
         read_only_fields = fields
+
+    @extend_schema_field(serializers.ChoiceField(choices=CONFIRMED, allow_null=True))
+    def get_level(self, decision: Decision) -> str | None:
+        """Under the EU AI Act. Null if nobody confirmed one."""
+        found = decision.basis.get("classification")
+        return str(found["confirmed"]["level"]) if found else None
 
     @extend_schema_field(serializers.ChoiceField(choices=[(s.value, s.value) for s in Standing]))
     def get_standing(self, decision: Decision) -> str:
@@ -93,13 +158,14 @@ class BasisDescriptionSerializer(VersionSerializer):
 
 
 class BasisSerializer(serializers.Serializer[None]):
-    """What `decide_review` froze. Only for the description of the API."""
+    """What `decide_review` froze. Format 1 had no classification."""
 
     format = serializers.IntegerField()
     organisation = serializers.CharField()
     system = BasisSystemSerializer()
     description = BasisDescriptionSerializer()
     assessment = SentSerializer()
+    classification = ClassificationSerializer(allow_null=True, required=False)
     submitted_by = serializers.CharField()
     submitted_at = serializers.DateTimeField()
     outcome = serializers.ChoiceField(choices=Outcome.choices)
@@ -178,6 +244,8 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
     risks = serializers.SerializerMethodField()
     steps = serializers.SerializerMethodField()
     decision = serializers.SerializerMethodField()
+    screening = serializers.SerializerMethodField()
+    classification = serializers.SerializerMethodField()
     missing = serializers.SerializerMethodField()
     moves = serializers.SerializerMethodField()
 
@@ -197,6 +265,8 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
             *ANSWERS,
             "risks",
             "steps",
+            "screening",
+            "classification",
             "decision",
             "missing",
             "moves",
@@ -232,9 +302,40 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
     def get_decision(self, review: Review) -> Any:
         return _decision(review)
 
+    @extend_schema_field(AnswersField)
+    def get_screening(self, review: Review) -> Any:
+        return review.screening
+
+    @extend_schema_field(ClassificationSerializer(allow_null=True))
+    def get_classification(self, review: Review) -> Any:
+        """Null while nobody has answered a question."""
+        if not review.screening:
+            return None
+        sent = review.steps.filter(kind=Kind.SUBMITTED).order_by("-number").first()
+        confirmed = None
+        suggestion = rules.suggestion(review.screening)
+        if sent and review.state not in WRITING:
+            # As it was sent, also if the rules have changed since.
+            suggestion = (sent.content or {}).get("classification", suggestion)
+            confirmed = confirmed_level(review, sent)
+        level = confirmed.level if confirmed else suggestion["level"]
+        return {
+            **suggestion,
+            "confirmed": confirmed
+            and {
+                "level": confirmed.level,
+                "reason": confirmed.reason,
+                "by": confirmed.by.name,
+                "at": confirmed.created_at.isoformat(),
+            },
+            "duties": rules.duty_list(review.screening, level),
+        }
+
     @extend_schema_field(
         serializers.ListField(
-            child=serializers.ChoiceField(choices=[(name, name) for name in (*ANSWERS, "risks")])
+            child=serializers.ChoiceField(
+                choices=[(name, name) for name in (*ANSWERS, "screening", "risks")]
+            )
         )
     )
     def get_missing(self, review: Review) -> list[str]:
@@ -252,6 +353,20 @@ class ReviewSerializer(serializers.ModelSerializer[Review]):
         return [move.value for move in moves(member, review)]
 
 
+class OptionSerializer(serializers.Serializer[None]):
+    id = serializers.CharField()
+    text = serializers.CharField()
+    article = serializers.CharField()
+
+
+class QuestionSerializer(OptionSerializer):
+    """Without options it is a yes or no question. "I don't know" is always possible."""
+
+    help = serializers.CharField(allow_blank=True)
+    needs = serializers.ChoiceField(choices=[(need.value, need.value) for need in rules.Needs])
+    options = OptionSerializer(many=True)
+
+
 class BasedOnSerializer(serializers.Serializer[Any]):
     """`based_on` is the revision that was on the person's screen."""
 
@@ -263,6 +378,22 @@ class AssessmentSerializer(BasedOnSerializer):
     oversight = serializers.CharField(max_length=2000, allow_blank=True)
     limits = serializers.CharField(max_length=2000, allow_blank=True)
     informed = serializers.CharField(max_length=2000, allow_blank=True)
+
+
+class ScreeningSerializer(BasedOnSerializer):
+    answers = AnswersField()
+
+    def validate_answers(self, answers: rules.Answers) -> rules.Answers:
+        if problem := rules.problem(answers):
+            raise serializers.ValidationError(problem)
+        return answers
+
+
+class ClassifySerializer(BasedOnSerializer):
+    """The reason is needed if the level isn't the suggested one."""
+
+    level = serializers.ChoiceField(choices=CONFIRMED)
+    reason = serializers.CharField(max_length=2000, allow_blank=True)
 
 
 class WriteRiskSerializer(BasedOnSerializer):
