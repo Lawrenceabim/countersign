@@ -70,6 +70,26 @@ const loadJustice = () => import("../scene/justice").then((scene) => scene.mount
 const loadAndroid = () => import("../scene/android").then((scene) => scene.mountAndroid);
 const loadRisks = () => import("../scene/risks").then((scene) => scene.mountRisks);
 
+const FOOTER = [
+  {
+    title: "Product",
+    links: [
+      ["What works today", "#today"],
+      ["A sample decision", "#record"],
+      ["Demo", "/demo"],
+      ["Sign in", "/organisations"],
+    ],
+  },
+  {
+    title: "Bimbo Lawrence Damitan",
+    links: [
+      ["Website", "https://lawrenceabim.com"],
+      ["GitHub", "https://github.com/Lawrenceabim"],
+      ["LinkedIn", "https://www.linkedin.com/in/bimbo-lawrence/"],
+    ],
+  },
+] as const;
+
 export function StartPage() {
   return (
     <>
@@ -222,35 +242,38 @@ export function StartPage() {
       </main>
 
       <footer className="border-walnut border-t bg-night">
-        <div className="gutter grid gap-8 py-12 text-[15px] text-stone md:grid-cols-[1fr_auto] md:gap-x-16">
+        <div className="gutter grid gap-x-16 gap-y-9 py-11 text-[15px] text-stone md:grid-cols-[1.5fr_1fr]">
           <div>
             <span className="inline-block text-bone">
               <Logo />
             </span>
-            <p className="mt-5 max-w-[60ch]">
+            <p className="mt-5 max-w-[52ch]">
               Countersign gives no legal advice and doesn’t certify compliance. It doesn’t monitor
               AI models while they run.
             </p>
           </div>
-          <nav aria-label="Footer" className="flex flex-wrap gap-x-8 md:flex-col md:items-end">
-            {[
-              ["What works today", "#today"],
-              ["A sample decision", "#record"],
-              ["Demo", "/demo"],
-              ["Sign in", "/organisations"],
-            ].map(([name, address]) => (
-              <a
-                key={name}
-                href={address}
-                className="inline-flex min-h-11 items-center font-semibold text-bone underline-offset-4 hover:underline"
-              >
-                {name}
-              </a>
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8">
+            {FOOTER.map(({ title, links }) => (
+              <div key={title}>
+                <h2 className="mb-1.5 font-sans text-[15px]">{title}</h2>
+                <ul>
+                  {links.map(([name, address]) => (
+                    <li key={name}>
+                      <a
+                        href={address}
+                        className="inline-flex min-h-9 items-center font-semibold text-bone underline-offset-4 hover:underline"
+                      >
+                        {name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </nav>
         </div>
-        <div className="gutter pb-10">
-          <div className="flex flex-wrap justify-between gap-x-10 gap-y-3 border-walnut border-t pt-6 text-[15px] text-stone">
+        <div className="gutter pb-8">
+          <div className="flex flex-wrap justify-between gap-x-10 gap-y-3 border-walnut border-t pt-5 text-[15px] text-stone">
             <Copyright />
             <ServiceStatus />
           </div>

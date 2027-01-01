@@ -31,6 +31,7 @@ import {
 import { ALL_PARTS, PARTS } from "../api/systems";
 import { Answered, Levels, WhyLevel } from "../components/ActLevel";
 import { ApproveForm } from "../components/ApproveForm";
+import { Still } from "../components/Art";
 import { Conditions } from "../components/Conditions";
 import { EditForm, Fact } from "../components/editing";
 import { FormMessage, linkButton, primaryButton, quietButton } from "../components/form";
@@ -207,61 +208,67 @@ export function ReviewPage() {
               onCancel={close}
             />
           ) : (
-            <section>
-              <h2 className="text-3xl">{STATES[review.state]}</h2>
-              <Situation review={review} onOpen={offers("edit") ? edit : undefined} />
-              <FormMessage>{problem}</FormMessage>
-              {offers("submit") && (
-                <button
-                  type="button"
-                  className={`mt-6 ${primaryButton}`}
-                  disabled={busy || review.missing.length > 0}
-                  onClick={submit}
-                >
-                  {busy ? "Sending…" : "Send for review"}
-                </button>
-              )}
-              <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-3">
-                {offers("approve") && (
+            // What to do next stays in view beside the long part, if the window is high enough.
+            <div className="lg:[@media(min-height:42rem)]:sticky lg:top-8">
+              <section>
+                <h2 className="text-3xl">{STATES[review.state]}</h2>
+                <Situation review={review} onOpen={offers("edit") ? edit : undefined} />
+                <FormMessage>{problem}</FormMessage>
+                {offers("submit") && (
                   <button
                     type="button"
-                    className={primaryButton}
-                    onClick={() => edit({ what: "approve" })}
+                    className={`mt-6 ${primaryButton}`}
+                    disabled={busy || review.missing.length > 0}
+                    onClick={submit}
                   >
-                    Approve
+                    {busy ? "Sending…" : "Send for review"}
                   </button>
                 )}
-                {offers("reject") && (
-                  <button
-                    type="button"
-                    className={quietButton}
-                    onClick={() => edit({ what: "reject" })}
-                  >
-                    Reject
-                  </button>
-                )}
-                {offers("return") && (
-                  <button
-                    type="button"
-                    className={review.moves.includes("reject") ? linkButton : primaryButton}
-                    onClick={() => edit({ what: "return" })}
-                  >
-                    Ask for changes
-                  </button>
-                )}
-              </div>
-              {offers("withdraw") && (
-                <div className="mt-4">
-                  <button
-                    type="button"
-                    className={linkButton}
-                    onClick={() => edit({ what: "withdraw" })}
-                  >
-                    Withdraw this review
-                  </button>
+                <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-3">
+                  {offers("approve") && (
+                    <button
+                      type="button"
+                      className={primaryButton}
+                      onClick={() => edit({ what: "approve" })}
+                    >
+                      Approve
+                    </button>
+                  )}
+                  {offers("reject") && (
+                    <button
+                      type="button"
+                      className={quietButton}
+                      onClick={() => edit({ what: "reject" })}
+                    >
+                      Reject
+                    </button>
+                  )}
+                  {offers("return") && (
+                    <button
+                      type="button"
+                      className={review.moves.includes("reject") ? linkButton : primaryButton}
+                      onClick={() => edit({ what: "return" })}
+                    >
+                      Ask for changes
+                    </button>
+                  )}
                 </div>
-              )}
-            </section>
+                {offers("withdraw") && (
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      className={linkButton}
+                      onClick={() => edit({ what: "withdraw" })}
+                    >
+                      Withdraw this review
+                    </button>
+                  </div>
+                )}
+              </section>
+              <div className="mt-8">
+                <Still name="scales" />
+              </div>
+            </div>
           )}
         </div>
         <div className="grid min-w-0 content-start gap-14">

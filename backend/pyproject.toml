@@ -1,6 +1,6 @@
 [project]
 name = "countersign"
-version = "0.1.0"
+version = "1.0.0"
 description = "Governance decisions about AI systems, with the basis they rested on"
 requires-python = ">=3.13"
 dependencies = [

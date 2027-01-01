@@ -12,6 +12,7 @@ import {
   roleNames,
   withdraw,
 } from "../api/organisations";
+import { Filler } from "../components/Art";
 import { Field, FormMessage, linkButton, primaryButton, quietButton } from "../components/form";
 import { PageHeading } from "../components/PageHeading";
 import { RolePicker } from "../components/RolePicker";
@@ -67,10 +68,8 @@ export function MembersPage() {
       <div className="mt-6">
         <FormMessage>{message}</FormMessage>
       </div>
-      <div
-        className={`mt-8 grid gap-14 ${manages ? "lg:grid-cols-[1.5fr_1fr] lg:gap-20" : "max-w-3xl"}`}
-      >
-        <div>
+      <div className={`mt-8 grid gap-14 ${manages ? "lg:grid-cols-[1.5fr_1fr] lg:gap-20" : ""}`}>
+        <div className="flex min-w-0 flex-col">
           <ul className="border-walnut border-t" aria-label="Members">
             {data?.people.map((member) => (
               <MemberRow
@@ -107,6 +106,7 @@ export function MembersPage() {
               </ul>
             </>
           )}
+          <Filler name="statue" />
         </div>
         {manages && <InviteForm id={id} fail={fail} onInvited={reload} />}
       </div>

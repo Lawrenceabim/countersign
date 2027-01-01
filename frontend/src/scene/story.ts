@@ -20,6 +20,10 @@ const SHOTS: readonly Shot[] = [
   { eye: [1.3, 0.55, 3.5], target: [0.16, 1.03, 0.1], aside: 0 },
 ];
 
+/** The sign-in page shows this one moment: all evidence is there and the scales are level. */
+export const PORTRAIT: Shot = { eye: [-0.5, 1.15, 4.35], target: [0.1, 0.86, 0], aside: 0 };
+export const PORTRAIT_TIME = 2;
+
 export const shotAt = (time: number) => cameraAt(SHOTS, time);
 
 /** 0 is scattered in the air, 1 is assembled in its pan. */

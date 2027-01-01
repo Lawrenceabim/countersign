@@ -2,7 +2,8 @@ import { type ReactNode, type SubmitEvent, useCallback, useEffect, useState } fr
 import { currentUser, signIn, type User } from "../api/account";
 import { type ApiError, asApiError } from "../api/client";
 import { Copyright } from "./Copyright";
-import { Field, FormMessage, primaryButton, quietButton } from "./form";
+import { Field, FormMessage, PasswordField, primaryButton, quietButton } from "./form";
+import { LiveJustice } from "./LiveJustice";
 import { Logo } from "./Logo";
 
 /** The page around a form for someone who isn't inside yet. */
@@ -20,10 +21,7 @@ export function Door({ children }: { children: ReactNode }) {
           <Copyright />
         </footer>
       </div>
-      <div
-        className="hidden bg-[url(/justice.jpg)] bg-cover bg-night bg-center lg:block"
-        aria-hidden="true"
-      />
+      <LiveJustice />
     </div>
   );
 }
@@ -122,9 +120,8 @@ export function SignInForm({
           error={error?.fields.email}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <Field
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="current-password"
           required
           maxLength={128}

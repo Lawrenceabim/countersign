@@ -15,6 +15,7 @@ import {
   type System,
   type Version,
 } from "../api/systems";
+import { Filler } from "../components/Art";
 import { EditForm, Fact } from "../components/editing";
 import { Field, FormMessage, linkButton, primaryButton } from "../components/form";
 import { Notice } from "../components/Layout";
@@ -86,7 +87,7 @@ export function SystemPage() {
         {done}
       </div>
       <div className="mt-8 grid gap-14 lg:grid-cols-[1fr_1.7fr] lg:gap-20">
-        <div className="grid content-start gap-10">
+        <div className="flex min-w-0 flex-col gap-10">
           {editing === "facts" ? (
             <FactsForm
               system={system}
@@ -133,6 +134,7 @@ export function SystemPage() {
             </section>
           )}
           <SystemReviews system={system} busy={editing !== undefined} />
+          <Filler name="scales" />
         </div>
         <div className="grid min-w-0 content-start gap-14">
           {editing === "description" ? (

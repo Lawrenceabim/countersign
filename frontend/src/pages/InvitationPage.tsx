@@ -7,7 +7,7 @@ import {
   previewInvitation,
   roleNames,
 } from "../api/organisations";
-import { Field, FormMessage, primaryButton, quietButton } from "../components/form";
+import { Field, FormMessage, PasswordField, primaryButton, quietButton } from "../components/form";
 import { Door, LoadFailed, SignInForm } from "../components/SessionGate";
 
 const open = (organisation: string) =>
@@ -165,9 +165,8 @@ function JoinForm({
             error={error?.fields.name}
             onChange={(event) => setName(event.target.value)}
           />
-          <Field
+          <PasswordField
             label="Choose a password"
-            type="password"
             autoComplete="new-password"
             required
             minLength={12}

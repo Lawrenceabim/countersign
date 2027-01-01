@@ -91,7 +91,7 @@ export function AuditLogPage() {
         </p>
       )}
       {events && (
-        <div className="max-w-4xl">
+        <div>
           <p className="max-w-[60ch] text-stone">
             Who did what, newest first. Nobody can change or delete an entry here, not even an
             administrator. Times are for {zone}.
