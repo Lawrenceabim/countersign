@@ -1,9 +1,11 @@
 import threading
+from datetime import timedelta
 from typing import Any
 
 import pytest
 from django.db import IntegrityError, ProgrammingError, connection, transaction
 from django.test import Client
+from django.utils import timezone
 
 from apps.audit.models import AuditEvent
 from apps.registry.models import AISystem
@@ -78,6 +80,14 @@ class Desk:
 
     def submit(self) -> Any:
         return self.do("post", "submit", version=self.seen["description"]["number"])
+
+    def decide(self, **other: Any) -> Any:
+        body = {"outcome": "approved", "reason": "People decide.", "valid_until": in_days(365)}
+        return self.do("post", "decision", **{**body, **other})
+
+
+def in_days(days: int) -> str:
+    return (timezone.now().date() + timedelta(days=days)).isoformat()
 
 
 @pytest.fixture
@@ -164,6 +174,9 @@ def test_every_move_in_every_state(
     rita = Desk(reviewer, desk.seen["id"])
     if state in (State.CHANGES_REQUESTED, State.WITHDRAWN):
         rita.do("post", "return", note="Why?")
+    if state == State.DECIDED:
+        paul = Desk(join(owner.organisation, "Paul", Role.APPROVER), desk.seen["id"])
+        assert paul.decide().status_code == 200
     if state == State.WITHDRAWN:
         rita.do("post", "withdraw", note="")
     desk.look()
@@ -173,7 +186,7 @@ def test_every_move_in_every_state(
     assert desk.seen["moves"] == (["edit", "submit", "withdraw"] if writing else [])
     expected = ["edit", "withdraw"] if writing else ["return"] if state == State.IN_REVIEW else []
     assert rita.seen["moves"] == expected
-    assert len(MOVES) == 4
+    assert len(MOVES) == 6
 
 
 @pytest.mark.parametrize(
@@ -181,7 +194,7 @@ def test_every_move_in_every_state(
     [
         (Role.CONTRIBUTOR, {"draft": [], "in_review": []}),
         (Role.REVIEWER, {"draft": ["edit", "withdraw"], "in_review": ["return"]}),
-        (Role.APPROVER, {"draft": [], "in_review": ["return"]}),
+        (Role.APPROVER, {"draft": [], "in_review": ["return", "approve", "reject"]}),
         (Role.AUDITOR, {"draft": [], "in_review": []}),
         (Role.ADMIN, {"draft": [], "in_review": []}),
     ],

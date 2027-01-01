@@ -8,6 +8,8 @@ export type ReviewState = Review["state"];
 export type Step = Schemas["Step"];
 export type Sent = Schemas["Sent"];
 export type SavedRisk = Schemas["Risk"];
+export type Decision = Schemas["Decision"];
+export type DecisionRecord = Schemas["Record"];
 export type Severity = SavedRisk["severity"];
 
 export const STATES = {
@@ -15,7 +17,13 @@ export const STATES = {
   in_review: "In review",
   changes_requested: "Changes requested",
   withdrawn: "Withdrawn",
+  decided: "Decided",
 } as const satisfies Record<ReviewState, string>;
+
+export const OUTCOME = { approved: "Approved", rejected: "Rejected" } as const satisfies Record<
+  Decision["outcome"],
+  string
+>;
 
 /** The questions of the assessment. If one gets a new meaning, the API needs a new name for it. */
 export const QUESTIONS = {
@@ -77,6 +85,41 @@ export const returnReview = (ids: Ids, body: Based<{ note: string }>) =>
   call("post", `${ONE}/return`, { ids, body });
 export const withdrawReview = (ids: Ids, body: Based<{ note: string }>) =>
   call("post", `${ONE}/withdraw`, { ids, body });
+
+export const decide = (
+  ids: Ids,
+  body: Based<{ outcome: Decision["outcome"]; reason: string; valid_until: string | null }>,
+) => call("post", `${ONE}/decision`, { ids, body });
+export const decisionRecord = (ids: Ids) => call("get", `${ONE}/decision`, { ids });
+
+const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
+/** For a date without a time. Read as UTC, it would be the day before in America. */
+export const plainDay = (date: string) => day.format(new Date(`${date}T00:00`));
+
+/** What a decision is worth today, and whether somebody has to do something about it. */
+export function standing(decision: Decision | undefined): { words: string; open: boolean } {
+  const until = plainDay(decision?.valid_until ?? "2000-01-01");
+  switch (decision?.standing) {
+    case "approved":
+      return { words: `Approved until ${until}`, open: false };
+    case "changed":
+      return { words: "Approved, but changed since", open: true };
+    case "expired":
+      return { words: `Approval ended on ${until}`, open: true };
+    case "rejected":
+      return { words: "Rejected", open: false };
+    default:
+      return { words: "No decision yet", open: true };
+  }
+}
+
+/** The newest review with a decision, for each system. The API lists the newest first. */
+export function decidedReviews(rows: ReviewRow[]): Map<string, ReviewRow> {
+  const found = new Map<string, ReviewRow>();
+  for (const row of rows)
+    if (row.decision && !found.has(row.system_id)) found.set(row.system_id, row);
+  return found;
+}
 
 /** What differs between two submissions, in words. */
 export function changedSince(now: Step, before: Step): string[] {

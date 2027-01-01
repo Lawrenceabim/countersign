@@ -2,10 +2,12 @@ import { Navigate, Route, Routes } from "react-router";
 import { OrganisationLayout, SignedInLayout } from "../components/Layout";
 import { AccountPage } from "./AccountPage";
 import { AuditLogPage } from "./AuditLogPage";
+import { DecisionPage } from "./DecisionPage";
 import { InvitationPage } from "./InvitationPage";
 import { MembersPage } from "./MembersPage";
 import { NotFoundPage } from "./NotFoundPage";
 import { OrganisationsPage } from "./OrganisationsPage";
+import { OverviewPage } from "./OverviewPage";
 import { RegisterSystemPage } from "./RegisterSystemPage";
 import { ReviewPage } from "./ReviewPage";
 import { ReviewsPage } from "./ReviewsPage";
@@ -23,12 +25,14 @@ export function Pages() {
         <Route path="account" element={<AccountPage />} />
         <Route path="organisations" element={<OrganisationsPage />} />
         <Route path="organisations/:organisationId" element={<OrganisationLayout />}>
-          <Route index element={<Navigate to="systems" replace />} />
+          <Route index element={<Navigate to="overview" replace />} />
+          <Route path="overview" element={<OverviewPage />} />
           <Route path="systems" element={<SystemsPage />} />
           <Route path="systems/new" element={<RegisterSystemPage />} />
           <Route path="systems/:systemId" element={<SystemPage />} />
           <Route path="reviews" element={<ReviewsPage />} />
           <Route path="reviews/:reviewId" element={<ReviewPage />} />
+          <Route path="reviews/:reviewId/decision" element={<DecisionPage />} />
           <Route path="members" element={<MembersPage />} />
           <Route path="audit-log" element={<AuditLogPage />} />
         </Route>

@@ -23,6 +23,12 @@
   body {
     @apply bg-night font-sans text-bone antialiased;
   }
+  @media print {
+    html,
+    body {
+      background: #fff;
+    }
+  }
   h1,
   h2 {
     @apply font-display;

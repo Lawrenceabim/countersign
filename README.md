@@ -15,7 +15,8 @@ approvals are affected.
 ![The start page: Lady Justice holds a sword and scales in a dark hall](docs/brand/start-page.jpg)
 
 **Status: in development.** The start page, accounts, organisations with members and roles, the
-audit log, the register of AI systems and written reviews run today. Approvals do not exist yet. Countersign does not
+audit log, the register of AI systems, written reviews, decisions with a printable record and the overview run today.
+Classification under the EU AI Act, safeguards and evidence do not exist yet. Countersign does not
 give legal advice, does not certify compliance and does not monitor AI models in production.
 
 ## Run it
@@ -98,7 +99,7 @@ npm run check && npm test && npm run build
 | Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
 | Organisations | `backend/apps/tenancy/` | Members and invitations. Every rule about who may do what is in `permissions.py`. See [ADR 0009](docs/adr/0009-organisations-and-roles.md). |
 | AI systems | `backend/apps/registry/` | The register. Each description is a version that nobody can change later. See [ADR 0015](docs/adr/0015-register-and-versions.md). |
-| Reviews | `backend/apps/reviews/` | The written assessment with its risks, and who sent it or sent it back. `MOVES` in `services.py` says what is possible when. See [ADR 0016](docs/adr/0016-reviews.md). |
+| Reviews | `backend/apps/reviews/` | The written assessment with its risks, and who sent it or sent it back. `MOVES` in `services.py` says what is possible when. See [ADR 0016](docs/adr/0016-reviews.md). Decisions keep a frozen copy of what they rest on. See [ADR 0017](docs/adr/0017-decisions.md). |
 | Audit log | `backend/apps/audit/` | Who did what, saved together with the change. The database refuses to edit or delete it. See [ADR 0011](docs/adr/0011-audit-log.md). |
 | Errors and logs | `backend/apps/core/` | Every error has the same form and a request number, which is also in the server log and the audit log. `logs.py` decides what a log line may contain. See [ADR 0012](docs/adr/0012-errors-and-logs.md). |
 | Hosting | `vercel.json`, `.github/workflows/release.yml` | Vercel and Neon. After CI passes on `main`, the database is updated first and then the code. See [ADR 0014](docs/adr/0014-free-hosting.md). |
@@ -108,3 +109,12 @@ The site works without the 3D scenes. People who ask their device for less motio
 and a browser without WebGL shows the page alone.
 
 The reasons behind the main choices are in [docs/adr](docs/adr).
+
+## What comes next
+
+1. **EU AI Act level:** a questionnaire proposes a level with its reasons, and a reviewer confirms it.
+2. **Safeguards, evidence and conditions:** what protects people, which document shows it, and what an
+   approval still asks for.
+3. **Release 1.0:** a demo with made-up data, and a last check of security and accessibility.
+
+Later: uploaded files, incidents, a coverage report for the EU AI Act and the NIST AI RMF, CSV export, emails.

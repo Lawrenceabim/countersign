@@ -123,6 +123,7 @@ SPECTACULAR_SETTINGS = {
         "Stage": "apps.registry.models.Stage.choices",
         "ReviewState": "apps.reviews.models.State.choices",
         "StepKind": "apps.reviews.models.Kind.choices",
+        "Outcome": "apps.reviews.models.Outcome.choices",
         "Severity": "apps.reviews.models.Severity.choices",
     },
     "POSTPROCESSING_HOOKS": [

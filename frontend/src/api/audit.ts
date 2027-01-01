@@ -1,6 +1,7 @@
 import { call } from "./client";
 import { ROLES, type Role, roleNames } from "./organisations";
 import {
+  plainDay,
   QUESTIONS,
   type Question,
   RISK_PARTS,
@@ -102,6 +103,10 @@ export function describe({ event, person, changes }: AuditEvent): string {
       return `asked for changes in the review of ${system}`;
     case "review.withdrawn":
       return `withdrew the review of ${system}`;
+    case "review.decided":
+      return changes.outcome?.[1] === "approved"
+        ? `approved ${system} until ${plainDay(String(changes.valid_until?.[1]))}, as described in version ${changes.version?.[1]}`
+        : `rejected ${system}, as described in version ${changes.version?.[1]}`;
     case "account.signed_in":
       return "signed in";
     case "account.password_changed":

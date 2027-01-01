@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { type ReviewRow, type ReviewState, reviews, STATES } from "../api/reviews";
+import { type ReviewRow, type ReviewState, reviews, STATES, standing } from "../api/reviews";
 import { FormMessage } from "../components/form";
 import { PageHeading } from "../components/PageHeading";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
@@ -8,12 +8,18 @@ import { useOrganisation, useSignedIn } from "../components/signedIn";
 const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 
 const GROUPS: { title: string; states: ReviewState[] }[] = [
-  { title: "Waiting for a reviewer", states: ["in_review"] },
+  { title: "Waiting for an answer", states: ["in_review"] },
   { title: "Being written", states: ["changes_requested", "draft"] },
+  { title: "Decided", states: ["decided"] },
   { title: "Withdrawn", states: ["withdrawn"] },
 ];
 
-const DONE = { submitted: "Sent", returned: "Sent back", withdrawn: "Withdrawn" } as const;
+const DONE = {
+  submitted: "Sent",
+  returned: "Sent back",
+  withdrawn: "Withdrawn",
+  decided: "Decided",
+} as const;
 
 function lastMove({ last_step, started_by, created_at }: ReviewRow): string {
   const [what, who, when] = last_step
@@ -63,7 +69,7 @@ export function ReviewsPage() {
                     >
                       {row.system_name}
                     </Link>
-                    <p>{STATES[row.state]}</p>
+                    <p>{row.decision ? standing(row.decision).words : STATES[row.state]}</p>
                     <p className="break-words text-stone">{lastMove(row)}</p>
                   </li>
                 ))}

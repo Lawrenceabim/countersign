@@ -1,8 +1,10 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Review, ReviewRow, Step } from "../api/reviews";
+import type { Decision, DecisionRecord, Review, ReviewRow, Step } from "../api/reviews";
+import type { SystemRow } from "../api/systems";
 import { type Answer, api } from "../test/api";
 import { expectAccessible, show } from "../test/show";
+import { attention } from "./OverviewPage";
 
 const ONE = "organisations/o1/reviews/r1";
 const PAGE = "/organisations/o1/reviews/r1";
@@ -46,6 +48,7 @@ const DRAFT: Review = {
   ...ANSWERS,
   risks: [RISK],
   steps: [],
+  decision: null,
   missing: [],
   moves: ["edit", "submit", "withdraw"],
 };
@@ -90,6 +93,7 @@ it("lists what waits for a reviewer first", async () => {
     created_at: "2027-01-01T09:00:00Z",
     started_by: "Ada",
     last_step,
+    decision: null,
   });
   api({
     ...signedIn,
@@ -102,7 +106,7 @@ it("lists what waits for a reviewer first", async () => {
     ],
   });
   show("/organisations/o1/reviews");
-  const waiting = within(await screen.findByRole("region", { name: "Waiting for a reviewer" }));
+  const waiting = within(await screen.findByRole("region", { name: "Waiting for an answer" }));
   waiting.getByRole("link", { name: "System b" });
   waiting.getByText("Sent by Ben, 1 January 2027");
   screen.getByText("Started by Ada, 1 January 2027");
@@ -254,5 +258,192 @@ describe("two people in one review", () => {
     screen.getByText("Theirs");
     // Not a second time by itself.
     expect(sent(fetch, "POST")).toHaveLength(1);
+  });
+});
+
+const APPROVED: Decision = {
+  outcome: "approved",
+  valid_until: "2028-01-01",
+  version: 1,
+  standing: "approved",
+};
+
+describe("deciding", () => {
+  const waiting: Review = {
+    ...DRAFT,
+    state: "in_review",
+    steps: [SENT],
+    moves: ["return", "approve", "reject"],
+  };
+
+  it("names the risks that nobody treats, and wants a reason and an end", async () => {
+    const fetch = api({
+      ...signedIn,
+      [`GET ${ONE}`]: [200, waiting],
+      [`POST ${ONE}/decision`]: [
+        200,
+        { ...waiting, state: "decided", moves: [], decision: APPROVED },
+      ],
+    });
+    show(PAGE);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    screen.getByText(/Nothing is done yet about 1 of 1 risk/);
+    expect(screen.getByLabelText("Why it may be used")).toHaveProperty("required", true);
+    expect((screen.getByLabelText("Approved until") as HTMLInputElement).value).toMatch(/^\d{4}-/);
+    await expectAccessible();
+    type("Why it may be used", "People decide.");
+    type("Approved until", "2028-01-01");
+    press("Approve");
+    await screen.findByText("Approved until 1 January 2028");
+    expect(sent(fetch, "POST")).toEqual([
+      { based_on: 3, outcome: "approved", reason: "People decide.", valid_until: "2028-01-01" },
+    ]);
+    screen.getByRole("link", { name: "Open the decision record" });
+  });
+
+  it("rejects without an end", async () => {
+    const fetch = api({
+      ...signedIn,
+      [`GET ${ONE}`]: [200, waiting],
+      [`POST ${ONE}/decision`]: [
+        200,
+        {
+          ...waiting,
+          state: "decided",
+          moves: [],
+          decision: { ...APPROVED, outcome: "rejected", valid_until: null, standing: "rejected" },
+        },
+      ],
+    });
+    show(PAGE);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    type("Why it may not be used", "Too risky.");
+    press("Reject");
+    await screen.findByText("Rejected.");
+    expect(sent(fetch, "POST")[0]).toMatchObject({ outcome: "rejected", valid_until: null });
+  });
+});
+
+describe("the decision record", () => {
+  const { reason: _, ...description } = DRAFT.description;
+  const RECORD: DecisionRecord = {
+    ...APPROVED,
+    standing: "changed",
+    intact: true,
+    digest: "abc123",
+    basis: {
+      format: 1,
+      organisation: "Northwind",
+      system: { name: "Scout", stage: "in_use", in_use_since: null, owner: "Ada" },
+      description,
+      assessment: { ...ANSWERS, risks: [RISK] },
+      submitted_by: "Ada",
+      submitted_at: "2027-01-01T10:00:00Z",
+      outcome: "approved",
+      reason: "People decide.",
+      valid_until: "2028-01-01",
+      decided_by: "Paul",
+      decided_at: "2027-01-01T11:00:00Z",
+    },
+  };
+
+  it("keeps what was decided apart from what it is worth today", async () => {
+    api({ ...signedIn, [`GET ${ONE}/decision`]: [200, RECORD] });
+    show(`${PAGE}/decision`);
+    await screen.findByText(/Today: Approved, but changed since. This is about version 1/);
+    const paper = within(screen.getByRole("article"));
+    paper.getByText("Approved until 1 January 2028.");
+    paper.getByText("People decide.");
+    paper.getByText("Paul");
+    expect(screen.queryByText(/outside Countersign/)).toBeNull();
+    await expectAccessible();
+  });
+
+  it("warns if somebody changed it in the database", async () => {
+    api({ ...signedIn, [`GET ${ONE}/decision`]: [200, { ...RECORD, intact: false }] });
+    show(`${PAGE}/decision`);
+    await screen.findByText(/outside Countersign/);
+  });
+});
+
+describe("the overview", () => {
+  const TODAY = Date.parse("2027-01-01T12:00:00Z");
+  const system = (id: string, over: Partial<SystemRow> = {}): SystemRow => ({
+    id,
+    name: id,
+    stage: "in_use",
+    owner: { id: "m1", name: "Ada" },
+    vendor: "",
+    version: 1,
+    ...over,
+  });
+  const review = (system_id: string, decision: Decision | null): ReviewRow => ({
+    id: `r-${system_id}`,
+    system_id,
+    system_name: system_id,
+    state: decision ? "decided" : "in_review",
+    created_at: "2027-01-01T09:00:00Z",
+    started_by: "Ada",
+    last_step: { kind: "submitted", created_at: SENT.created_at, by: "Ada" },
+    decision,
+  });
+  const words = (all: SystemRow[], rows: ReviewRow[]) =>
+    attention(all, rows, TODAY).map((group) => [
+      group.title,
+      ...group.items.map((item) => `${item.name}: ${item.words}`),
+    ]);
+
+  it("lists only what somebody has to act on", () => {
+    const rejected: Decision = {
+      outcome: "rejected",
+      valid_until: null,
+      version: 1,
+      standing: "rejected",
+    };
+    const all = [
+      system("fine"),
+      system("changed"),
+      system("ending"),
+      system("refused"),
+      system("unknown"),
+      system("idea", { stage: "idea", owner: null }),
+      system("old", { stage: "retired", owner: null }),
+    ];
+    const rows = [
+      review("unknown", null),
+      review("fine", APPROVED),
+      review("changed", { ...APPROVED, standing: "changed" }),
+      review("ending", { ...APPROVED, valid_until: "2027-01-20" }),
+      review("refused", rejected),
+      // An older decision doesn't count.
+      review("fine", rejected),
+      review("old", { ...APPROVED, standing: "expired" }),
+    ];
+    expect(words(all, rows)).toEqual([
+      ["Waiting for an answer", "unknown: Sent by Ada, 1 January 2027"],
+      [
+        "Approvals to look at again",
+        "changed: Approved, but changed since",
+        "ending: Approval ends on 20 January 2027",
+      ],
+      [
+        "In use without an approval",
+        "refused: Rejected, but still in use",
+        "unknown: No decision yet",
+      ],
+      ["Nobody looks after these", "idea: No owner"],
+    ]);
+  });
+
+  it("leads to each record, and doesn't ask for the log without the right", async () => {
+    api({
+      ...signedIn,
+      "GET organisations/o1/systems": [200, [system("s1", { name: "Scout" })]],
+      "GET organisations/o1/reviews": [200, []],
+    });
+    show("/organisations/o1");
+    const link = await screen.findByRole("link", { name: "Scout" });
+    expect(link.getAttribute("href")).toBe("/organisations/o1/systems/s1");
+    await expectAccessible();
   });
 });

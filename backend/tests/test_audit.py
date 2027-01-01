@@ -274,6 +274,7 @@ def test_an_event_name_is_never_changed() -> None:
         "review.submitted",
         "review.returned",
         "review.withdrawn",
+        "review.decided",
         "account.signed_in",
         "account.password_changed",
     }

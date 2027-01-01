@@ -1,22 +1,39 @@
 """Everything that changes a review. Each function locks the system first and then the review."""
 
+import hashlib
+import json
+from datetime import date, timedelta
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.utils import timezone
 
 from apps.audit.services import Event, record
-from apps.registry.models import AISystem, Stage, SystemVersion
+from apps.registry.models import DESCRIPTION, AISystem, Stage, SystemVersion
 from apps.registry.services import Outdated, lock_system
 from apps.tenancy.models import Membership
 from apps.tenancy.permissions import Action, may
 from apps.tenancy.services import Refused
 
-from .models import ANSWERS, OPEN, WRITING, Kind, Review, Risk, State, Step
+from .models import (
+    ANSWERS,
+    OPEN,
+    WRITING,
+    Decision,
+    Kind,
+    Outcome,
+    Review,
+    Risk,
+    State,
+    Step,
+)
 
 MOST_RISKS = 50
+# Without a limit, somebody would approve a system until 2099, and nobody would look at it again.
+LONGEST_APPROVAL = timedelta(days=2 * 366)
 
 
 class Move(StrEnum):
@@ -26,6 +43,8 @@ class Move(StrEnum):
     SUBMIT = "submit"
     RETURN = "return"
     WITHDRAW = "withdraw"
+    APPROVE = "approve"
+    REJECT = "reject"
 
 
 # For each move: the right it needs, and the states in which it is possible. Nothing else decides.
@@ -34,6 +53,8 @@ MOVES: dict[Move, tuple[Action, tuple[State, ...]]] = {
     Move.SUBMIT: (Action.SUBMIT_REVIEW, WRITING),
     Move.RETURN: (Action.RETURN_REVIEW, (State.IN_REVIEW,)),
     Move.WITHDRAW: (Action.EDIT_SYSTEM, WRITING),
+    Move.APPROVE: (Action.DECIDE_REVIEW, (State.IN_REVIEW,)),
+    Move.REJECT: (Action.DECIDE_REVIEW, (State.IN_REVIEW,)),
 }
 
 
@@ -45,8 +66,36 @@ def moves(actor: Membership, review: Review) -> list[Move]:
     return [
         move
         for move, (action, states) in MOVES.items()
-        if review.state in states and _may(actor, action, review.system)
+        if review.state in states
+        and _may(actor, action, review.system)
+        and not _obstacle(actor, review, move)
     ]
+
+
+def _last_step(review: Review) -> Step:
+    return review.steps.select_related("by", "version__created_by").order_by("-number")[0]
+
+
+def _obstacle(actor: Membership, review: Review, move: Move) -> Refused | None:
+    """Why this person can't decide this review, or why nobody can approve it now."""
+    if move not in (Move.APPROVE, Move.REJECT):
+        return None
+    system, sent = review.system, _last_step(review)
+    if system.owner_id == actor.pk or sent.by_id == actor.user_id:
+        return Refused("own_review", "You look after this system or sent it. Someone else decides.")
+    if move == Move.REJECT:
+        return None
+    if system.stage == Stage.RETIRED:
+        return Refused("system_retired", "This system is retired, so there is nothing to approve.")
+    if system.owner_id is None:
+        return Refused("no_owner", "Nobody looks after this system. It needs an owner first.")
+    if latest_version(system).number != sent.version.number:
+        return Refused(
+            "description_changed",
+            "The system was described again after this was sent. Ask for changes, so that the "
+            "owner sends the current description.",
+        )
+    return None
 
 
 def _has_open_review(system: AISystem) -> bool:
@@ -98,6 +147,8 @@ def _begin(actor: Membership, review_id: UUID, move: Move, based_on: int) -> Rev
         raise Outdated
     if review.state not in states:
         raise Refused("wrong_state", "This isn't possible in the current state of the review.")
+    if obstacle := _obstacle(actor, review, move):
+        raise obstacle
     return review
 
 
@@ -229,3 +280,94 @@ def withdraw_review(actor: Membership, review_id: UUID, *, based_on: int, note: 
     _step(actor, review, Kind.WITHDRAWN, latest_version(review.system), note)
     _save(review, state=State.WITHDRAWN)
     _record(Event.REVIEW_WITHDRAWN, actor, review)
+
+
+def digest(basis: dict[str, Any]) -> str:
+    """The fingerprint of a basis. The same content always gives the same one."""
+    text = json.dumps(basis, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+@transaction.atomic
+def decide_review(
+    actor: Membership,
+    review_id: UUID,
+    *,
+    based_on: int,
+    outcome: str,
+    reason: str,
+    valid_until: date | None,
+) -> None:
+    approved = outcome == Outcome.APPROVED
+    review = _begin(actor, review_id, Move.APPROVE if approved else Move.REJECT, based_on)
+    system, sent = review.system, _last_step(review)
+    version = sent.version
+    now = timezone.now()
+    basis = {
+        # Goes up if the form of the basis changes, so that old records stay readable.
+        "format": 1,
+        "organisation": actor.organisation.name,
+        "system": {
+            "name": system.name,
+            "stage": system.stage,
+            "in_use_since": system.in_use_since and system.in_use_since.isoformat(),
+            "owner": system.owner and system.owner.user.name,
+        },
+        "description": {
+            "number": version.number,
+            "created_at": version.created_at.isoformat(),
+            "created_by": version.created_by.name,
+            **{part: getattr(version, part) for part in DESCRIPTION},
+        },
+        "assessment": sent.content,
+        "submitted_by": sent.by.name,
+        "submitted_at": sent.created_at.isoformat(),
+        "outcome": outcome,
+        "reason": reason,
+        "valid_until": valid_until and valid_until.isoformat(),
+        "decided_by": actor.user.name,
+        "decided_at": now.isoformat(),
+    }
+    Decision.objects.create(
+        organisation_id=actor.organisation_id,
+        review=review,
+        submission=sent,
+        outcome=outcome,
+        valid_until=valid_until,
+        decided_by_id=actor.user_id,
+        submitted_by_id=sent.by_id,
+        owner_id=system.owner.user_id if system.owner else None,
+        basis=basis,
+        digest=digest(basis),
+    )
+    _step(actor, review, Kind.DECIDED, version)
+    _save(review, state=State.DECIDED)
+    _record(
+        Event.REVIEW_DECIDED,
+        actor,
+        review,
+        outcome=(None, outcome),
+        version=(None, version.number),
+        valid_until=(None, basis["valid_until"]) if approved else None,
+    )
+
+
+class Standing(StrEnum):
+    """What a decision is worth today. Worked out each time, so it can't be out of date."""
+
+    APPROVED = "approved"
+    # The approval was about an older description. Somebody has to look at it again.
+    CHANGED = "changed"
+    EXPIRED = "expired"
+    REJECTED = "rejected"
+
+
+def standing(decision: Decision, latest: int) -> Standing:
+    """`latest` is the number of the system's current description."""
+    if decision.valid_until is None:
+        return Standing.REJECTED
+    if decision.valid_until < timezone.now().date():
+        return Standing.EXPIRED
+    if decision.basis["description"]["number"] != latest:
+        return Standing.CHANGED
+    return Standing.APPROVED

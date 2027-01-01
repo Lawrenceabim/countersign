@@ -1,5 +1,5 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { NavLink, Outlet, useMatch, useParams } from "react-router";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation, useMatch, useParams } from "react-router";
 import type { User } from "../api/account";
 import { asApiError } from "../api/client";
 import { myOrganisations, type Organisation } from "../api/organisations";
@@ -12,6 +12,7 @@ import { OrganisationContext, SignedInContext, useSignedIn } from "./signedIn";
 
 /** The pages of an organisation, in the order of the menu, and who may see them. */
 const PAGES: { name: string; address: string; needs: Organisation["allowed_actions"][number] }[] = [
+  { name: "Overview", address: "overview", needs: "view" },
   { name: "AI systems", address: "systems", needs: "view" },
   { name: "Reviews", address: "reviews", needs: "view" },
   { name: "Members", address: "members", needs: "view" },
@@ -56,25 +57,34 @@ function Frame({ user, end }: { user: User; end: () => void }) {
     [user, organisations, reload, end, fail],
   );
   const id = useMatch("/organisations/:id/*")?.params.id;
+  const { pathname } = useLocation();
+  const menu = useRef<HTMLElement>(null);
+  // On a phone the menu is wider than the screen, so the current page could be out of sight.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again for each page
+  useEffect(() => {
+    const here = menu.current?.querySelector<HTMLElement>("[aria-current]");
+    if (menu.current && here) menu.current.scrollLeft = here.offsetLeft - menu.current.offsetLeft;
+  }, [pathname, signedIn]);
   const current = organisations?.find((one) => one.id === id);
 
   return (
-    <div className="flex min-h-svh flex-col bg-umber">
+    <div className="flex min-h-svh flex-col bg-umber print:bg-white">
       <a
         href="#content"
         className="absolute top-2 left-2 z-20 -translate-y-20 bg-bone px-4 py-3 font-semibold text-ink focus:translate-y-0"
       >
         Skip to the content
       </a>
-      <header className="border-walnut border-b bg-night">
+      <header className="border-walnut border-b bg-night print:hidden">
         <div className="gutter flex flex-wrap items-center gap-x-5 md:gap-x-10">
           <a href="/" aria-label="Countersign, start page" className="py-4">
             <Logo />
           </a>
           {current && (
             <nav
+              ref={menu}
               aria-label={current.name}
-              className="order-last flex w-full gap-4 overflow-x-auto text-[15px] md:order-none md:w-auto md:gap-7 md:text-base"
+              className="order-last flex w-full gap-5 overflow-x-auto text-[15px] md:order-none md:w-auto md:gap-7 md:text-base"
             >
               {PAGES.filter((page) => current.allowed_actions.includes(page.needs)).map((page) => (
                 <NavLink
@@ -95,7 +105,11 @@ function Frame({ user, end }: { user: User; end: () => void }) {
           />
         </div>
       </header>
-      <main id="content" tabIndex={-1} className="gutter grow py-10 outline-none lg:py-14">
+      <main
+        id="content"
+        tabIndex={-1}
+        className="gutter grow py-10 outline-none lg:py-14 print:p-0"
+      >
         {signedIn ? (
           <SignedInContext value={signedIn}>
             <Outlet />
@@ -104,7 +118,7 @@ function Frame({ user, end }: { user: User; end: () => void }) {
           error && <LoadFailed message={error} onRetry={reload} />
         )}
       </main>
-      <footer className="gutter py-8">
+      <footer className="gutter py-8 print:hidden">
         <Copyright />
       </footer>
     </div>
