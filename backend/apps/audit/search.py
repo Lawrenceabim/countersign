@@ -50,6 +50,7 @@ WORDS: dict[Event, str] = {
     Event.REVIEW_DECIDED: "decision decided until described in version",
     Event.ACCOUNT_SIGNED_IN: "signed in",
     Event.ACCOUNT_PASSWORD_CHANGED: "changed their password",
+    Event.ACCOUNT_PASSWORD_RESET: "set a new password with a reset link",
 }
 
 # The log stores short names, and the page shows other words for them.

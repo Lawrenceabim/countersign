@@ -36,3 +36,15 @@ class SignInSerializer(serializers.Serializer[None]):
 class PasswordChangeSerializer(serializers.Serializer[None]):
     current_password = serializers.CharField(max_length=LONGEST_PASSWORD, trim_whitespace=False)
     new_password = serializers.CharField(max_length=LONGEST_PASSWORD, trim_whitespace=False)
+
+
+class ResetTokenSerializer(serializers.Serializer[None]):
+    token = serializers.CharField(max_length=100)
+
+
+class ResetPreviewSerializer(serializers.Serializer[None]):
+    email = serializers.EmailField()
+
+
+class PasswordResetSerializer(ResetTokenSerializer):
+    password = serializers.CharField(max_length=LONGEST_PASSWORD, trim_whitespace=False)

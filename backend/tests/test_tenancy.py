@@ -92,6 +92,8 @@ def test_every_address_needs_a_session_unless_it_is_listed_here(client: Client) 
         "/api/v1/health",
         "/api/v1/session",
         "/api/v1/demo",
+        "/api/v1/password-reset",
+        "/api/v1/password-reset/preview",
         "/api/v1/invitations/preview",
         "/api/v1/invitations/accept",
     }

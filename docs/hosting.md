@@ -55,7 +55,17 @@ From now on, each merge into `main` goes online by itself once CI has passed: fi
 
 Open **Actions → Create an organisation → Run workflow**. Enter a name, your email address and the site's address. The last step of the run shows an invitation link, which works once and for 7 days. Open it and choose your password.
 
-Everyone who can read this private repository can see that link, so use it before you invite anyone to the repository. If it has expired, run the workflow again. The empty organisation of the first try is visible to nobody.
+Everyone who can read the repository can see that link, so this only runs while the repository is **private**. Delete the run before you make the repository public. If it has expired, run the workflow again. The empty organisation of the first try is visible to nobody.
+
+## If someone forgets their password
+
+Only you can help them, because you run the database. First make sure that the request really comes from them, for example with a call. Then open the **SQL Editor** of your project on Neon and run this, with their email address and your site's address:
+
+```sql
+SELECT password_reset_link('mara@example.com', 'https://countersign.example.com');
+```
+
+The answer is a link. Send it to them privately, or open it yourself if it is your own account. It works once, for one hour, and a new link replaces the old one. After it is used, the person is signed out everywhere, and the audit log of each of their organisations shows it. Never put the link in a chat, an issue or a workflow.
 
 ## If something is wrong
 

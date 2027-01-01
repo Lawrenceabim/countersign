@@ -69,6 +69,8 @@ def test_a_visitor_can_change_nothing(visitor: Client) -> None:
     events = AuditEvent.objects.count()
     # The health check knows no accounts and has nothing to change.
     open_to_demo = {"/api/v1/session", "/api/v1/demo", "/api/v1/health"}
+    # A reset link belongs to somebody else, whoever is signed in here. The demo never gets one.
+    open_to_demo |= {"/api/v1/password-reset", "/api/v1/password-reset/preview"}
     for route in set(routes()) - open_to_demo:
         for method in METHODS:
             if method == "get":

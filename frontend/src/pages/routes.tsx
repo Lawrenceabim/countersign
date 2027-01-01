@@ -10,6 +10,7 @@ import { NotFoundPage } from "./NotFoundPage";
 import { OrganisationsPage } from "./OrganisationsPage";
 import { OverviewPage } from "./OverviewPage";
 import { RegisterSystemPage } from "./RegisterSystemPage";
+import { ResetPasswordPage } from "./ResetPasswordPage";
 import { ReviewPage } from "./ReviewPage";
 import { ReviewsPage } from "./ReviewsPage";
 import { StartPage } from "./StartPage";
@@ -23,6 +24,7 @@ export function Pages() {
       <Route index element={<StartPage />} />
       <Route path="demo" element={<DemoPage />} />
       <Route path="invitation" element={<InvitationPage />} />
+      <Route path="reset-password" element={<ResetPasswordPage />} />
       <Route element={<SignedInLayout />}>
         <Route path="account" element={<AccountPage />} />
         <Route path="organisations" element={<OrganisationsPage />} />

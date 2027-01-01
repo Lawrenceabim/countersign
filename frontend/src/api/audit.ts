@@ -161,6 +161,8 @@ export function describe({ event, person, changes }: AuditEvent): string {
       return "signed in";
     case "account.password_changed":
       return "changed their password";
+    case "account.password_reset":
+      return "set a new password with a link from Countersign’s operator";
     default:
       // A newer API may record something that this page doesn't know yet. Never hide it.
       return event;
