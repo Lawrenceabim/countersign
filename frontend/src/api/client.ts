@@ -1,3 +1,5 @@
+import type { components, paths } from "./schema";
+
 /** What went wrong, in words for the person: one message for the form, or one for each field. */
 export class ApiError extends Error {
   readonly status: number;
@@ -13,8 +15,7 @@ export class ApiError extends Error {
   }
 }
 
-/** The body of an error, see `backend/apps/core/errors.py`. */
-type Problem = { code?: string; detail?: string; fields?: Record<string, string[]> };
+type Problem = Partial<components["schemas"]["Problem"]>;
 
 const UNREACHABLE = "The service can’t be reached right now. Try again in a moment.";
 
@@ -52,15 +53,54 @@ async function toError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, body.detail ?? FAILED.message, fields, body.code);
 }
 
-export async function call(
+type Method = "get" | "post" | "put" | "patch" | "delete";
+type Operation<M extends Method, P extends keyof paths> = NonNullable<paths[P][M]>;
+/** The addresses that understand a method. */
+type Address<M extends Method> = {
+  [P in keyof paths]: [Operation<M, P>] extends [never] ? never : P;
+}[keyof paths];
+type Json<T> = T extends { content: { "application/json": infer Body } } ? Body : undefined;
+type Result<O> = O extends { responses: infer R }
+  ? Json<R[keyof R & (200 | 201 | 204)]>
+  : undefined;
+type Sent<O> = (O extends { parameters: { path: infer Ids } } ? { ids: Ids } : unknown) &
+  (O extends { parameters: { query?: infer Query } }
+    ? [Query] extends [undefined]
+      ? unknown
+      : { query?: Query }
+    : unknown) &
+  (O extends { requestBody: { content: { "application/json": infer Body } } }
+    ? { body: Body }
+    : unknown);
+type Loose = { ids?: Record<string, string>; query?: Record<string, string>; body?: unknown };
+
+/**
+ * Asks the API. The types of what goes out and comes back are made from `backend/openapi.yaml`, so
+ * an address or a field that no longer exists stops the build.
+ */
+export async function call<M extends Method, P extends Address<M>>(
+  method: M,
+  path: P,
+  ...[sent]: unknown extends Sent<Operation<M, P>> ? [] : [Sent<Operation<M, P>>]
+): Promise<Result<Operation<M, P>>> {
+  const { ids = {}, query = {}, body } = (sent ?? {}) as Loose;
+  const asked = new URLSearchParams(query).toString();
+  const address =
+    path.replace(/\{(\w+)\}/g, (_, name) => encodeURIComponent(ids[name] ?? "")) +
+    (asked && `?${asked}`);
+  const response = await send(method.toUpperCase(), address, body);
+  return (response.status === 204 ? undefined : await response.json()) as Result<Operation<M, P>>;
+}
+
+async function send(
   method: string,
-  path: string,
-  body?: unknown,
+  address: string,
+  body: unknown,
   again = false,
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api/v1/${path}`, {
+    response = await fetch(address, {
       method,
       headers:
         method === "GET"
@@ -75,7 +115,7 @@ export async function call(
   const error = await toError(response);
   // Another tab may have signed in or out, which changes the token. The API refused this request
   // before it did anything, so sending it again with the new token is safe.
-  if (error.code === "csrf_failed" && !again) return call(method, path, body, true);
+  if (error.code === "csrf_failed" && !again) return send(method, address, body, true);
   throw error;
 }
 

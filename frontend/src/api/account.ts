@@ -1,23 +1,18 @@
 import { call } from "./client";
+import type { components } from "./schema";
 
-export type User = { id: string; email: string; name: string };
+export type User = components["schemas"]["User"];
 
-export async function currentUser(): Promise<User | null> {
-  return (await (await call("GET", "session")).json()).user;
-}
+export const currentUser = async () => (await call("get", "/api/v1/session")).user;
 
-export async function signIn(email: string, password: string): Promise<User> {
-  return (await (await call("POST", "session", { email, password })).json()).user;
-}
+export const signIn = async (email: string, password: string) =>
+  (await call("post", "/api/v1/session", { body: { email, password } })).user;
 
-export async function signOut(): Promise<void> {
-  await call("DELETE", "session");
-}
+export const signOut = () => call("delete", "/api/v1/session");
 
-export async function endOtherSessions(): Promise<number> {
-  return (await (await call("DELETE", "session/others")).json()).ended;
-}
+export const endOtherSessions = async () => (await call("delete", "/api/v1/session/others")).ended;
 
-export async function changePassword(current: string, next: string): Promise<void> {
-  await call("PUT", "account/password", { current_password: current, new_password: next });
-}
+export const changePassword = (current: string, next: string) =>
+  call("put", "/api/v1/account/password", {
+    body: { current_password: current, new_password: next },
+  });

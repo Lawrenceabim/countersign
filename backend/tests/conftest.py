@@ -9,6 +9,8 @@ from django.test import Client
 from apps.core.database import prepare_server_account
 from apps.tenancy.context import ALL
 
+from . import contract
+
 ACCOUNT = "countersign_test_app"
 
 
@@ -53,6 +55,8 @@ def requests_use_the_server_account(
 
     def restricted(self: Client, **environ: Any) -> Any:
         with as_server():
-            return real(self, **environ)
+            answer = real(self, **environ)
+        contract.check(answer)
+        return answer
 
     monkeypatch.setattr(Client, "request", restricted)

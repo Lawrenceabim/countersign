@@ -1,72 +1,23 @@
-import { type SubmitEvent, useEffect, useState } from "react";
-import { changePassword, endOtherSessions, type User } from "../api/account";
-import { type ApiError, asApiError } from "../api/client";
-import { myOrganisations, type Organisation, roleNames } from "../api/organisations";
+import { type SubmitEvent, useState } from "react";
+import { changePassword, endOtherSessions } from "../api/account";
+import type { ApiError } from "../api/client";
 import { Field, FormMessage, primaryButton, quietButton } from "../components/form";
-import { SessionGate } from "../components/SessionGate";
-import { Shell } from "../components/Shell";
+import { PageHeading } from "../components/PageHeading";
+import { useSignedIn } from "../components/signedIn";
 
 export function AccountPage() {
-  return <SessionGate>{(user, onEnd) => <Account user={user} onEnd={onEnd} />}</SessionGate>;
-}
-
-function Account({ user, onEnd }: { user: User; onEnd: () => void }) {
+  const { user, fail } = useSignedIn();
   const [message, setMessage] = useState<string>();
-  const [organisations, setOrganisations] = useState<Organisation[]>();
-
-  /** A session can end while the page is open. Then the sign-in form is the right answer. */
-  const fail = (reason: unknown) => {
-    const error = asApiError(reason);
-    if (error.status === 401) onEnd();
-    return error;
-  };
-
-  useEffect(() => {
-    myOrganisations().then(setOrganisations, (reason) => {
-      const error = asApiError(reason);
-      if (error.status === 401) onEnd();
-      else setMessage(error.message);
-    });
-  }, [onEnd]);
 
   return (
-    <Shell title="Your account" onEnd={onEnd}>
-      <h1 className="text-[clamp(2.2rem,4vw,3.2rem)]">{user.name}</h1>
+    <>
+      <PageHeading above={user.name}>Your account</PageHeading>
       <p className="mt-3 text-lg text-stone">{user.email}</p>
       <div className="mt-6">
         <FormMessage>{message}</FormMessage>
       </div>
 
-      <section className="mt-10">
-        <h2 className="text-3xl">Your organisations</h2>
-        {organisations?.length === 0 && (
-          <p className="mt-4 max-w-[52ch] text-stone">
-            You don’t belong to one yet. Ask an administrator of your organisation for an
-            invitation.
-          </p>
-        )}
-        <ul className="mt-5 max-w-3xl border-walnut border-t">
-          {organisations?.map((organisation) => (
-            <li
-              key={organisation.id}
-              className="flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-walnut border-b py-4"
-            >
-              <div>
-                <p className="font-semibold text-lg">{organisation.name}</p>
-                <p className="text-stone">{roleNames(organisation.roles)}</p>
-              </div>
-              <a
-                href={`/organisations/${organisation.id}/members`}
-                className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-              >
-                Members <span className="sr-only">of {organisation.name}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="mt-14 grid gap-14 lg:grid-cols-2 lg:gap-20">
+      <div className="mt-8 grid gap-14 lg:grid-cols-2 lg:gap-20">
         <PasswordForm fail={fail} />
         <section>
           <h2 className="text-3xl">Other devices</h2>
@@ -93,7 +44,7 @@ function Account({ user, onEnd }: { user: User; onEnd: () => void }) {
           </button>
         </section>
       </div>
-    </Shell>
+    </>
   );
 }
 

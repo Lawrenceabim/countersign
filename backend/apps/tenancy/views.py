@@ -8,6 +8,7 @@ from django.http import HttpRequest
 from django.http.response import HttpResponseBase
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
@@ -27,8 +28,11 @@ from .serializers import (
     AcceptSerializer,
     InvitationSerializer,
     InviteSerializer,
+    JoinedSerializer,
     MemberSerializer,
+    NewInvitationSerializer,
     OrganisationSerializer,
+    PreviewSerializer,
     RolesSerializer,
     TokenSerializer,
 )
@@ -62,6 +66,7 @@ class PersonalView(APIView):
 
 
 class OrganisationsView(PersonalView):
+    @extend_schema(responses=OrganisationSerializer(many=True))
     def get(self, request: Request) -> Response:
         """The organisations that this person belongs to."""
         memberships = (
@@ -114,6 +119,7 @@ class OrganisationScopedView(PersonalView):
 class MembersView(OrganisationScopedView):
     actions: ClassVar[dict[str, Action]] = {"GET": Action.VIEW}
 
+    @extend_schema(responses=MemberSerializer(many=True))
     def get(self, request: Request, organisation_id: UUID) -> Response:
         members = (
             Membership.objects.filter(organisation_id=organisation_id)
@@ -131,12 +137,14 @@ class MemberView(OrganisationScopedView):
         "DELETE": Action.VIEW,
     }
 
+    @extend_schema(request=RolesSerializer, responses=MemberSerializer)
     def patch(self, request: Request, organisation_id: UUID, member_id: UUID) -> Response:
         form = RolesSerializer(data=request.data)
         form.is_valid(raise_exception=True)
         member = change_roles(self.membership, member_id, form.validated_data["roles"])
         return Response(MemberSerializer(member, context={"membership": self.membership}).data)
 
+    @extend_schema(responses={204: None})
     def delete(self, request: Request, organisation_id: UUID, member_id: UUID) -> Response:
         leaving = member_id == self.membership.pk
         if not leaving and not may(Action.MANAGE_MEMBERS, self.membership.roles):
@@ -152,10 +160,12 @@ class InvitationsView(OrganisationScopedView):
         "POST": Action.MANAGE_MEMBERS,
     }
 
+    @extend_schema(responses=InvitationSerializer(many=True))
     def get(self, request: Request, organisation_id: UUID) -> Response:
         invitations = Invitation.objects.filter(organisation_id=organisation_id).order_by("email")
         return Response(InvitationSerializer(invitations, many=True).data)
 
+    @extend_schema(request=InviteSerializer, responses={201: NewInvitationSerializer})
     def post(self, request: Request, organisation_id: UUID) -> Response:
         """The token is in this answer only. The site turns it into a link."""
         form = InviteSerializer(data=request.data)
@@ -168,6 +178,7 @@ class InvitationsView(OrganisationScopedView):
 class InvitationView(OrganisationScopedView):
     actions: ClassVar[dict[str, Action]] = {"DELETE": Action.MANAGE_MEMBERS}
 
+    @extend_schema(responses={204: None})
     def delete(self, request: Request, organisation_id: UUID, invitation_id: UUID) -> Response:
         withdraw_invitation(self.membership, invitation_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -182,6 +193,7 @@ class InvitationPreviewView(APIView):
 
     permission_classes = (AllowAny,)
 
+    @extend_schema(request=TokenSerializer, responses=PreviewSerializer)
     def post(self, request: Request) -> Response:
         form = TokenSerializer(data=request.data)
         form.is_valid(raise_exception=True)
@@ -203,6 +215,7 @@ class InvitationPreviewView(APIView):
 class InvitationAcceptView(APIView):
     permission_classes = (AllowAny,)
 
+    @extend_schema(request=AcceptSerializer, responses=JoinedSerializer)
     def post(self, request: Request) -> Response:
         form = AcceptSerializer(data=request.data)
         form.is_valid(raise_exception=True)

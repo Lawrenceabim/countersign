@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toggle } from "../components/RolePicker";
 import { type Answer, api } from "../test/api";
+import { expectAccessible, show } from "../test/show";
 import { InvitationPage } from "./InvitationPage";
-import { MembersPage } from "./MembersPage";
 
 const ADA = { id: "u1", email: "ada@example.com", name: "Ada" };
 const PEOPLE = [
@@ -33,16 +33,17 @@ describe("MembersPage", () => {
       "GET organisations": [200, [organisation("view", "manage_members")]],
       "GET organisations/o1/invitations": [200, []],
     });
-    render(<MembersPage organisationId="o1" />);
+    show("/organisations/o1/members");
 
     await screen.findByRole("button", { name: "Change roles of Ben" });
     expect(screen.queryByRole("button", { name: "Change roles of Ada" })).toBeNull();
     screen.getByRole("heading", { name: "Invite someone" });
+    await expectAccessible();
   });
 
   it("hides them from everyone else and doesn't ask for the invitations", async () => {
     api({ ...signedIn, "GET organisations": [200, [organisation("view")]] });
-    render(<MembersPage organisationId="o1" />);
+    show("/organisations/o1/members");
 
     await screen.findByText("ben@example.com");
     expect(screen.queryByRole("button", { name: /Change roles|Remove/ })).toBeNull();
@@ -52,7 +53,7 @@ describe("MembersPage", () => {
 
   it("says that an organisation of someone else is not found", async () => {
     api({ ...signedIn, "GET organisations": [200, []] });
-    render(<MembersPage organisationId="o1" />);
+    show("/organisations/o1/members");
     await screen.findByRole("heading", { name: "Not found" });
   });
 
@@ -63,7 +64,7 @@ describe("MembersPage", () => {
       "GET organisations/o1/invitations": [200, []],
       "DELETE organisations/o1/members/m2": [400, { detail: "This is the only administrator." }],
     });
-    render(<MembersPage organisationId="o1" />);
+    show("/organisations/o1/members");
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove Ben" }));
     expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
@@ -81,7 +82,7 @@ describe("MembersPage", () => {
       "GET organisations/o1/invitations": [200, []],
       "POST organisations/o1/invitations": [201, { id: "i1", token: "secret" }],
     });
-    render(<MembersPage organisationId="o1" />);
+    show("/organisations/o1/members");
     fireEvent.change(await screen.findByLabelText("Email address"), {
       target: { value: "new@example.com" },
     });

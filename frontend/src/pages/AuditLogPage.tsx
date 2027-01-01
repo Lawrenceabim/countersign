@@ -1,15 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { type AuditEvent, actorName, auditEvents, describe } from "../api/audit";
-import { asApiError } from "../api/client";
-import { myOrganisations, type Organisation } from "../api/organisations";
 import { FormMessage, quietButton } from "../components/form";
-import { mayReadLog, OrganisationHead } from "../components/OrganisationHead";
-import { SessionGate } from "../components/SessionGate";
-import { Shell } from "../components/Shell";
-
-export function AuditLogPage({ organisationId }: { organisationId: string }) {
-  return <SessionGate>{(_, onEnd) => <AuditLog id={organisationId} onEnd={onEnd} />}</SessionGate>;
-}
+import { PageHeading } from "../components/PageHeading";
+import { useOrganisation, useSignedIn } from "../components/signedIn";
 
 const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "full" });
 const time = new Intl.DateTimeFormat("en-GB", { timeStyle: "medium" });
@@ -25,33 +18,25 @@ function byDay(events: AuditEvent[]): [string, AuditEvent[]][] {
   return [...days];
 }
 
-function AuditLog({ id, onEnd }: { id: string; onEnd: () => void }) {
-  const [organisation, setOrganisation] = useState<Organisation | null>();
+export function AuditLogPage() {
+  const { fail } = useSignedIn();
+  const { id, name, allowed_actions } = useOrganisation();
+  const may = allowed_actions.includes("read_audit_log");
   const [events, setEvents] = useState<AuditEvent[]>();
   const [hasOlder, setHasOlder] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string>();
 
-  const fail = useCallback(
-    (reason: unknown) => {
-      const error = asApiError(reason);
-      if (error.status === 401) onEnd();
-      else setMessage(error.message);
-    },
-    [onEnd],
-  );
-
   useEffect(() => {
-    async function load() {
-      const found = (await myOrganisations()).find((one) => one.id === id) ?? null;
-      setOrganisation(found);
-      if (!found || !mayReadLog(found)) return;
-      const page = await auditEvents(id);
-      setEvents(page.events);
-      setHasOlder(page.has_older);
-    }
-    load().catch(fail);
-  }, [id, fail]);
+    if (!may) return;
+    auditEvents(id).then(
+      (page) => {
+        setEvents(page.events);
+        setHasOlder(page.has_older);
+      },
+      (reason) => setMessage(fail(reason).message),
+    );
+  }, [id, may, fail]);
 
   async function older() {
     setBusy(true);
@@ -61,18 +46,18 @@ function AuditLog({ id, onEnd }: { id: string; onEnd: () => void }) {
       setEvents((shown = []) => [...shown, ...page.events]);
       setHasOlder(page.has_older);
     } catch (reason) {
-      fail(reason);
+      setMessage(fail(reason).message);
     }
     setBusy(false);
   }
 
   return (
-    <Shell title="Audit log" onEnd={onEnd}>
-      <OrganisationHead organisation={organisation} title="Audit log" />
+    <>
+      <PageHeading above={name}>Audit log</PageHeading>
       <div className="mt-6">
         <FormMessage>{message}</FormMessage>
       </div>
-      {organisation && !mayReadLog(organisation) && (
+      {!may && (
         <p className="max-w-[52ch] text-stone">
           Your role doesn’t include the audit log. An administrator can change that.
         </p>
@@ -105,7 +90,7 @@ function AuditLog({ id, onEnd }: { id: string; onEnd: () => void }) {
           )}
         </div>
       )}
-    </Shell>
+    </>
   );
 }
 

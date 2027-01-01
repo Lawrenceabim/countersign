@@ -12,6 +12,20 @@ class UserSerializer(serializers.ModelSerializer[User]):
         fields = ("id", "email", "name")
 
 
+class SessionSerializer(serializers.Serializer[None]):
+    """Without a user, the visitor isn't signed in."""
+
+    user = UserSerializer(allow_null=True)
+
+
+class SignedInSerializer(serializers.Serializer[None]):
+    user = UserSerializer()
+
+
+class EndedSerializer(serializers.Serializer[None]):
+    ended = serializers.IntegerField()
+
+
 class SignInSerializer(serializers.Serializer[None]):
     # Any text is accepted as an address: a wrong one gets the same answer as a wrong password.
     email = serializers.CharField(max_length=254)

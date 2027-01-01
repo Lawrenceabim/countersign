@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as InvalidPassword
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import ensure_csrf_cookie
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.permissions import AllowAny
@@ -15,7 +16,14 @@ from rest_framework.views import APIView
 from apps.core.errors import Problem
 
 from .models import User
-from .serializers import PasswordChangeSerializer, SignInSerializer, UserSerializer
+from .serializers import (
+    EndedSerializer,
+    PasswordChangeSerializer,
+    SessionSerializer,
+    SignedInSerializer,
+    SignInSerializer,
+    UserSerializer,
+)
 from .services import TooManyAttempts, WrongPassword, change_password, sign_in
 from .sessions import end_sessions
 
@@ -26,11 +34,13 @@ class SessionView(APIView):
 
     permission_classes = (AllowAny,)
 
+    @extend_schema(responses=SessionSerializer)
     def get(self, request: Request) -> Response:
         """Always 200. It also hands out the CSRF token that sign-in needs."""
         user = UserSerializer(request.user).data if request.user.is_authenticated else None
         return Response({"user": user})
 
+    @extend_schema(request=SignInSerializer, responses=SignedInSerializer)
     def post(self, request: Request) -> Response:
         form = SignInSerializer(data=request.data)
         form.is_valid(raise_exception=True)
@@ -42,6 +52,7 @@ class SessionView(APIView):
             raise Problem("wrong_password", "The email address or password is wrong.") from None
         return Response({"user": UserSerializer(user).data})
 
+    @extend_schema(responses={204: None})
     def delete(self, request: Request) -> Response:
         logout(request._request)
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -50,12 +61,14 @@ class SessionView(APIView):
 class OtherSessionsView(APIView):
     """Sign out everywhere else, for example after losing a laptop."""
 
+    @extend_schema(responses={200: EndedSerializer})
     def delete(self, request: Request) -> Response:
         keep = request._request.session.session_key
         return Response({"ended": end_sessions(cast(User, request.user), keep=keep)})
 
 
 class PasswordView(APIView):
+    @extend_schema(request=PasswordChangeSerializer, responses={204: None})
     def put(self, request: Request) -> Response:
         form = PasswordChangeSerializer(data=request.data)
         form.is_valid(raise_exception=True)

@@ -1,5 +1,5 @@
 import { type SubmitEvent, useCallback, useEffect, useState } from "react";
-import { type ApiError, asApiError } from "../api/client";
+import type { ApiError } from "../api/client";
 import {
   changeRoles,
   type Invitation,
@@ -7,56 +7,51 @@ import {
   invite,
   type Member,
   members,
-  myOrganisations,
-  type Organisation,
   type Role,
   removeMember,
   roleNames,
   withdraw,
 } from "../api/organisations";
 import { Field, FormMessage, primaryButton, quietButton } from "../components/form";
-import { OrganisationHead } from "../components/OrganisationHead";
+import { PageHeading } from "../components/PageHeading";
 import { RolePicker } from "../components/RolePicker";
-import { SessionGate } from "../components/SessionGate";
-import { Shell } from "../components/Shell";
+import { useOrganisation, useSignedIn } from "../components/signedIn";
 
-type Data = { organisation: Organisation; people: Member[]; pending: Invitation[] };
+type Data = { people: Member[]; pending: Invitation[] };
 
-async function load(id: string): Promise<Data | null> {
-  const organisation = (await myOrganisations()).find((one) => one.id === id);
-  if (!organisation) return null;
-  const mayInvite = organisation.allowed_actions.includes("manage_members");
-  const [people, pending] = await Promise.all([members(id), mayInvite ? invitations(id) : []]);
-  return { organisation, people, pending };
-}
-
-export function MembersPage({ organisationId }: { organisationId: string }) {
-  return <SessionGate>{(_, onEnd) => <Members id={organisationId} onEnd={onEnd} />}</SessionGate>;
-}
-
-function Members({ id, onEnd }: { id: string; onEnd: () => void }) {
-  const [data, setData] = useState<Data | null>();
+export function MembersPage() {
+  const { fail } = useSignedIn();
+  const organisation = useOrganisation();
+  const { id } = organisation;
+  const manages = organisation.allowed_actions.includes("manage_members");
+  const [data, setData] = useState<Data>();
   const [message, setMessage] = useState<string>();
-  const manages = data?.organisation.allowed_actions.includes("manage_members") ?? false;
 
-  const fail = useCallback(
-    (reason: unknown) => {
-      const error = asApiError(reason);
-      if (error.status === 401) onEnd();
-      return error;
-    },
-    [onEnd],
-  );
   const reload = useCallback(
-    () => load(id).then(setData, (reason) => setMessage(fail(reason).message)),
-    [id, fail],
+    () =>
+      Promise.all([members(id), manages ? invitations(id) : []]).then(
+        ([people, pending]) => setData({ people, pending }),
+        (reason) => setMessage(fail(reason).message),
+      ),
+    [id, manages, fail],
   );
   useEffect(() => {
     reload();
   }, [reload]);
 
+  async function leave(member: string) {
+    try {
+      await removeMember(id, member);
+    } catch (reason) {
+      setMessage(fail(reason).message);
+      return;
+    }
+    // From the beginning, because everything on the page belonged to that organisation.
+    window.location.assign("/organisations");
+  }
+
   /** Runs a change, says what happened and shows the new state. */
-  async function change(work: Promise<void>, done: string) {
+  async function change(work: Promise<unknown>, done: string) {
     try {
       await work;
       setMessage(done);
@@ -67,62 +62,55 @@ function Members({ id, onEnd }: { id: string; onEnd: () => void }) {
   }
 
   return (
-    <Shell title="Members" onEnd={onEnd}>
-      <OrganisationHead organisation={data === null ? null : data?.organisation} title="Members" />
-      {data !== null && (
-        <>
-          <div className="mt-6">
-            <FormMessage>{message}</FormMessage>
-          </div>
-          <div
-            className={`mt-8 grid gap-14 ${manages ? "lg:grid-cols-[1.5fr_1fr] lg:gap-20" : "max-w-3xl"}`}
-          >
-            <div>
-              <ul className="border-walnut border-t" aria-label="Members">
-                {data?.people.map((member) => (
-                  <MemberRow
-                    key={member.id}
-                    member={member}
-                    manages={manages}
-                    onRoles={(roles) =>
-                      change(changeRoles(id, member.id, roles), `Changed ${member.name}’s roles.`)
-                    }
-                    onRemove={() =>
-                      member.is_you
-                        ? removeMember(id, member.id).then(
-                            () => window.location.assign("/account"),
-                            (reason) => setMessage(fail(reason).message),
-                          )
-                        : change(removeMember(id, member.id), `Removed ${member.name}.`)
+    <>
+      <PageHeading above={organisation.name}>Members</PageHeading>
+      <div className="mt-6">
+        <FormMessage>{message}</FormMessage>
+      </div>
+      <div
+        className={`mt-8 grid gap-14 ${manages ? "lg:grid-cols-[1.5fr_1fr] lg:gap-20" : "max-w-3xl"}`}
+      >
+        <div>
+          <ul className="border-walnut border-t" aria-label="Members">
+            {data?.people.map((member) => (
+              <MemberRow
+                key={member.id}
+                member={member}
+                manages={manages}
+                onRoles={(roles) =>
+                  change(changeRoles(id, member.id, roles), `Changed ${member.name}’s roles.`)
+                }
+                onRemove={() =>
+                  member.is_you
+                    ? leave(member.id)
+                    : change(removeMember(id, member.id), `Removed ${member.name}.`)
+                }
+              />
+            ))}
+          </ul>
+          {data && data.pending.length > 0 && (
+            <>
+              <h2 className="mt-14 text-3xl">Waiting to join</h2>
+              <ul className="mt-5 border-walnut border-t" aria-label="Waiting to join">
+                {data.pending.map((invitation) => (
+                  <PendingRow
+                    key={invitation.id}
+                    invitation={invitation}
+                    onWithdraw={() =>
+                      change(
+                        withdraw(id, invitation.id),
+                        `Withdrew the invitation for ${invitation.email}.`,
+                      )
                     }
                   />
                 ))}
               </ul>
-              {data && data.pending.length > 0 && (
-                <>
-                  <h2 className="mt-14 text-3xl">Waiting to join</h2>
-                  <ul className="mt-5 border-walnut border-t" aria-label="Waiting to join">
-                    {data.pending.map((invitation) => (
-                      <PendingRow
-                        key={invitation.id}
-                        invitation={invitation}
-                        onWithdraw={() =>
-                          change(
-                            withdraw(id, invitation.id),
-                            `Withdrew the invitation for ${invitation.email}.`,
-                          )
-                        }
-                      />
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-            {manages && <InviteForm id={id} fail={fail} onInvited={reload} />}
-          </div>
-        </>
-      )}
-    </Shell>
+            </>
+          )}
+        </div>
+        {manages && <InviteForm id={id} fail={fail} onInvited={reload} />}
+      </div>
+    </>
   );
 }
 
