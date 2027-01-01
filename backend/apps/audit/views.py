@@ -4,6 +4,7 @@ from uuid import UUID
 from django.db.models import Q
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
+from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -12,7 +13,7 @@ from apps.tenancy.permissions import Action
 from apps.tenancy.views import OrganisationScopedView
 
 from .models import AuditEvent
-from .serializers import AuditEventSerializer, PageSerializer
+from .serializers import AuditEventSerializer, AuditPageSerializer, PageSerializer
 
 PAGE = 50
 
@@ -26,6 +27,7 @@ class AuditEventsView(OrganisationScopedView):
 
     actions: ClassVar[dict[str, Action]] = {"GET": Action.READ_AUDIT_LOG}
 
+    @extend_schema(parameters=[PageSerializer], responses=AuditPageSerializer)
     def get(self, request: Request, organisation_id: UUID) -> Response:
         form = PageSerializer(data=request.query_params)
         form.is_valid(raise_exception=True)

@@ -1,25 +1,15 @@
 import { call } from "./client";
 import { ROLES, type Role, roleNames } from "./organisations";
+import type { components } from "./schema";
 
-type Person = { name: string; email: string };
-export type AuditEvent = {
-  id: string;
-  created_at: string;
-  event: string;
-  actor: Person | null;
-  person: Person | null;
-  record_id: string;
-  /** For each field, the value before and after. */
-  changes: Record<string, [before: unknown, after: unknown]>;
-  request_id: string | null;
-};
-export type AuditPage = { events: AuditEvent[]; has_older: boolean };
+export type AuditEvent = components["schemas"]["AuditEvent"];
 
 /** Newest first. `before` is the last event that is already on the page. */
-export async function auditEvents(organisation: string, before?: string): Promise<AuditPage> {
-  const query = before ? `?before=${before}` : "";
-  return (await call("GET", `organisations/${organisation}/audit-events${query}`)).json();
-}
+export const auditEvents = (organisation_id: string, before?: string) =>
+  call("get", "/api/v1/organisations/{organisation_id}/audit-events", {
+    ids: { organisation_id },
+    query: before ? { before } : {},
+  });
 
 /** One sentence about the event, without the name of who did it. */
 export function describe({ event, person, changes }: AuditEvent): string {

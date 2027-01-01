@@ -1,8 +1,8 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AuditEvent, actorName, describe as words } from "../api/audit";
 import { type Answer, api } from "../test/api";
-import { AuditLogPage } from "./AuditLogPage";
+import { expectAccessible, show } from "../test/show";
 
 const ADA = { name: "Ada", email: "ada@example.com" };
 const BEN = { name: "Ben", email: "ben@example.com" };
@@ -80,8 +80,10 @@ describe("AuditLogPage", () => {
         },
       ],
     });
-    render(<AuditLogPage organisationId="o1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Show older entries" }));
+    show("/organisations/o1/audit-log");
+    const more = await screen.findByRole("button", { name: "Show older entries" });
+    await expectAccessible();
+    fireEvent.click(more);
     await screen.findByText(/changed their password/);
     screen.getByText(/signed in/);
     expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
@@ -90,7 +92,7 @@ describe("AuditLogPage", () => {
 
   it("explains a missing right and doesn't ask for the log", async () => {
     api(signedIn("view"));
-    render(<AuditLogPage organisationId="o1" />);
+    show("/organisations/o1/audit-log");
     await screen.findByText(/Your role doesn’t include the audit log/);
     expect(screen.queryByRole("link", { name: "Audit log" })).toBeNull();
   });

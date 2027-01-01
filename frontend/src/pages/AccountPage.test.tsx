@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../test/api";
-import { AccountPage } from "./AccountPage";
+import { expectAccessible, show } from "../test/show";
 
 const MARA = { id: "1", email: "mara@example.com", name: "Mara Lindqvist" };
 
@@ -28,10 +28,10 @@ describe("AccountPage", () => {
       "GET session": [200, { user: null }],
       "POST session": [200, { user: MARA }],
     });
-    render(<AccountPage />);
+    show("/account");
     await submitSignIn();
 
-    await screen.findByRole("heading", { name: MARA.name });
+    await screen.findByRole("heading", { name: "Your account" });
     const init = fetch.mock.calls.find(([, sent]) => sent?.method === "POST")?.[1];
     expect(init?.headers).toMatchObject({ "X-CSRFToken": "token123" });
     expect(JSON.parse(String(init?.body))).toEqual({
@@ -43,7 +43,7 @@ describe("AccountPage", () => {
   it("clears the password and keeps the address after a wrong password", async () => {
     const detail = "The email address or password is wrong.";
     api({ "GET session": [200, { user: null }], "POST session": [400, { detail }] });
-    render(<AccountPage />);
+    show("/account");
     await submitSignIn();
 
     await screen.findByText(detail);
@@ -56,7 +56,7 @@ describe("AccountPage", () => {
       "GET session": [200, { user: null }],
       "POST session": [429, { detail: "throttled" }, { "Retry-After": "601" }],
     });
-    render(<AccountPage />);
+    show("/account");
     await submitSignIn();
 
     await screen.findByText("Too many attempts. Try again in 11 minutes.");
@@ -64,38 +64,24 @@ describe("AccountPage", () => {
 
   it("does not show a sign-in form when the service is down", async () => {
     api({ "GET session": [502] });
-    render(<AccountPage />);
+    show("/account");
 
     await screen.findByText(/can’t be reached/);
     expect(screen.queryByLabelText("Password")).toBeNull();
   });
 
-  it("lists the organisations with the person's roles", async () => {
-    const one = {
-      id: "o1",
-      name: "Northwind",
-      roles: ["reviewer", "approver"],
-      allowed_actions: [],
-    };
-    api({ "GET session": [200, { user: MARA }], "GET organisations": [200, [one]] });
-    render(<AccountPage />);
-
-    await screen.findByText("Reviewer, Approver");
-    const link = screen.getByRole("link", { name: "Members of Northwind" });
-    expect(link.getAttribute("href")).toBe("/organisations/o1/members");
-  });
-
   it("returns to the sign-in form after signing out", async () => {
     api({ "GET session": [200, { user: MARA }], "DELETE session": [204] });
-    render(<AccountPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    show("/account");
+    fireEvent.click(await screen.findByRole("button", { name: /^Mara/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     await screen.findByLabelText("Password");
   });
 
   it("asks for a sign-in when the session has ended meanwhile", async () => {
     api({ "GET session": [200, { user: MARA }], "DELETE session/others": [401, {}] });
-    render(<AccountPage />);
+    show("/account");
     fireEvent.click(await screen.findByRole("button", { name: "Sign out everywhere else" }));
 
     await screen.findByLabelText("Email address");
@@ -109,8 +95,9 @@ describe("AccountPage", () => {
         { detail: "Check.", fields: { new_password: ["Too common."] } },
       ],
     });
-    render(<AccountPage />);
+    show("/account");
     const field = await screen.findByLabelText("New password");
+    await expectAccessible();
     fireEvent.change(field, { target: { value: "passwordpassword" } });
     fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old" } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));

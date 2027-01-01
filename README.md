@@ -38,7 +38,7 @@ docker compose exec api python manage.py create_account you@example.com "Your Na
 docker compose exec api python manage.py create_organisation "Your Organisation" you@example.com
 ```
 
-Sign in at <http://localhost:3000/account>. Everyone else joins with an invitation link that you create on
+Sign in at <http://localhost:3000/organisations>. Everyone else joins with an invitation link that you create on
 the members page. Countersign doesn't send emails yet, so you pass the link on yourself.
 
 Stop with `Ctrl+C`. `docker compose down --volumes` also deletes the local data.
@@ -63,6 +63,13 @@ npm ci
 npm run dev
 ```
 
+After a change to what the API accepts or answers, update its description and the site's types:
+
+```sh
+cd backend && uv run python manage.py spectacular --file openapi.yaml --validate --fail-on-warn
+cd ../frontend && npm run types
+```
+
 Checks, the same as those that run on every pull request:
 
 ```sh
@@ -81,6 +88,8 @@ npm run check && npm test && npm run build
 | Site | `frontend/` | React and TypeScript. nginx serves it and passes `/api/` on to the API. |
 | 3D scenes | `frontend/src/scene/` | Three.js. Three scenes share `stage.ts` and `courtroom.ts`. Each has a timeline that is tested, such as `risk-story.ts`, and a file that draws it, such as `risks.ts`. |
 | Figures | `sculpture/` | Python scripts that make Lady Justice and the android. The site doesn't need them. |
+| Addresses and menu | `frontend/src/pages/routes.tsx`, `frontend/src/components/Layout.tsx` | React Router. To add a page inside an organisation, add it to both files. |
+| Types of the API | `backend/openapi.yaml`, `frontend/src/api/schema.ts` | Made from the code. See [ADR 0013](docs/adr/0013-types-from-the-api.md). |
 | API | `backend/` | Django. Settings come from environment variables, and a bad value stops the server at startup. |
 | Accounts | `backend/apps/accounts/` | Sessions, password rules and the limits on guessing. See [ADR 0007](docs/adr/0007-sessions-and-sign-in.md). |
 | Organisations | `backend/apps/tenancy/` | Members and invitations. Every rule about who may do what is in `permissions.py`. See [ADR 0009](docs/adr/0009-organisations-and-roles.md). |

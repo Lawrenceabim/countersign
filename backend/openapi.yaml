@@ -1,0 +1,860 @@
+openapi: 3.1.0
+info:
+  title: Countersign API
+  version: '1'
+paths:
+  /api/v1/account/password:
+    put:
+      operationId: account_password_update
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+        required: true
+      security:
+      - session: []
+      responses:
+        '204':
+          description: No response body
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/health:
+    get:
+      operationId: health_retrieve
+      description: Says whether the API can do its work, which includes reaching the
+        database.
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/invitations/accept:
+    post:
+      operationId: invitations_accept_create
+      tags:
+      - invitations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Accept'
+        required: true
+      security:
+      - session: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Joined'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/invitations/preview:
+    post:
+      operationId: invitations_preview_create
+      description: Open to everyone who has the token. It travels in the body, so
+        no log records it.
+      tags:
+      - invitations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Token'
+        required: true
+      security:
+      - session: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preview'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations:
+    get:
+      operationId: organisations_list
+      description: The organisations that this person belongs to.
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Organisation'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/audit-events:
+    get:
+      operationId: organisations_audit_events_retrieve
+      description: |-
+        Newest first. `before` is the last event that the reader already has.
+
+        New events arrive at the front all the time, so page numbers would repeat some of them.
+      parameters:
+      - in: query
+        name: before
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/invitations:
+    get:
+      operationId: organisations_invitations_list
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Invitation'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: organisations_invitations_create
+      description: The token is in this answer only. The site turns it into a link.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Invite'
+        required: true
+      security:
+      - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewInvitation'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/invitations/{invitation_id}:
+    delete:
+      operationId: organisations_invitations_destroy
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: invitation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '204':
+          description: No response body
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/members:
+    get:
+      operationId: organisations_members_list
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/members/{member_id}:
+    patch:
+      operationId: organisations_members_partial_update
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Roles'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: organisations_members_destroy
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: member_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '204':
+          description: No response body
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/session:
+    get:
+      operationId: session_retrieve
+      description: Always 200. It also hands out the CSRF token that sign-in needs.
+      tags:
+      - session
+      security:
+      - session: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: session_create
+      description: 'The visitor''s own session: who am I, sign in, sign out.'
+      tags:
+      - session
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignIn'
+        required: true
+      security:
+      - session: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignedIn'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: session_destroy
+      description: 'The visitor''s own session: who am I, sign in, sign out.'
+      tags:
+      - session
+      security:
+      - session: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/session/others:
+    delete:
+      operationId: session_others_destroy
+      description: Sign out everywhere else, for example after losing a laptop.
+      tags:
+      - session
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ended'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  schemas:
+    Accept:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+        name:
+          type: string
+          default: ''
+          maxLength: 120
+        password:
+          type: string
+          default: ''
+          maxLength: 128
+      required:
+      - token
+    Action:
+      enum:
+      - view
+      - register_system
+      - edit_system
+      - update_control
+      - submit_review
+      - confirm_classification
+      - decide_review
+      - record_change
+      - read_audit_log
+      - manage_members
+      type: string
+    Answering:
+      enum:
+      - ok
+      - unavailable
+      type: string
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        event:
+          type: string
+          maxLength: 60
+        actor:
+          oneOf:
+          - $ref: '#/components/schemas/Person'
+          - type: 'null'
+        person:
+          oneOf:
+          - $ref: '#/components/schemas/Person'
+          - type: 'null'
+        record_id:
+          type: string
+          format: uuid
+        changes:
+          type: object
+          description: For each field, the value before and after.
+          additionalProperties:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: {}
+        request_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+          readOnly: true
+      required:
+      - actor
+      - changes
+      - created_at
+      - event
+      - id
+      - person
+      - record_id
+      - request_id
+    AuditPage:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        has_older:
+          type: boolean
+      required:
+      - events
+      - has_older
+    Ended:
+      type: object
+      properties:
+        ended:
+          type: integer
+      required:
+      - ended
+    Health:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/Answering'
+        database:
+          $ref: '#/components/schemas/Answering'
+      required:
+      - database
+      - status
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - email
+      - expires_at
+      - id
+      - roles
+    Invite:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+          maxItems: 5
+      required:
+      - email
+      - roles
+    Joined:
+      type: object
+      properties:
+        organisation_id:
+          type: string
+          format: uuid
+      required:
+      - organisation_id
+    Member:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+        email:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        is_you:
+          type: boolean
+          readOnly: true
+      required:
+      - email
+      - id
+      - is_you
+      - name
+      - roles
+    NewInvitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        expires_at:
+          type: string
+          format: date-time
+        token:
+          type: string
+      required:
+      - email
+      - expires_at
+      - id
+      - roles
+      - token
+    Organisation:
+      type: object
+      description: An organisation as one member sees it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Action'
+          readOnly: true
+      required:
+      - allowed_actions
+      - id
+      - name
+      - roles
+    PasswordChange:
+      type: object
+      properties:
+        current_password:
+          type: string
+          maxLength: 128
+        new_password:
+          type: string
+          maxLength: 128
+      required:
+      - current_password
+      - new_password
+    Person:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+      - name
+    Preview:
+      type: object
+      properties:
+        organisation:
+          type: string
+        email:
+          type: string
+          format: email
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+          maxItems: 5
+        has_account:
+          type: boolean
+      required:
+      - email
+      - has_account
+      - organisation
+      - roles
+    Role:
+      enum:
+      - contributor
+      - reviewer
+      - approver
+      - auditor
+      - admin
+      type: string
+    Roles:
+      type: object
+      properties:
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+          maxItems: 5
+      required:
+      - roles
+    Session:
+      type: object
+      description: Without a user, the visitor isn't signed in.
+      properties:
+        user:
+          oneOf:
+          - $ref: '#/components/schemas/User'
+          - type: 'null'
+      required:
+      - user
+    SignIn:
+      type: object
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        password:
+          type: string
+          maxLength: 128
+      required:
+      - email
+      - password
+    SignedIn:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - user
+    Token:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 100
+      required:
+      - token
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        name:
+          type: string
+          maxLength: 120
+      required:
+      - email
+      - id
+      - name
+    Problem:
+      type: object
+      required:
+      - type
+      - title
+      - status
+      - code
+      - detail
+      - request_id
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        code:
+          type: string
+        detail:
+          type: string
+        status:
+          type: integer
+        request_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        fields:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: session

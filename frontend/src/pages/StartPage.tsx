@@ -48,7 +48,7 @@ export function StartPage() {
             <header className="flex items-center justify-between py-6 lg:py-8">
               <Logo />
               <a
-                href="/account"
+                href="/organisations"
                 className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
               >
                 Sign in
