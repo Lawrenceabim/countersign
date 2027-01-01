@@ -20,3 +20,7 @@ The owner liked the Lady Justice scene and asked for an AI system and for risk m
 - The android adds about 0.45 MB, compressed. Each scene loads only when the reader is about one screen away from it, and draws only while it can be seen.
 - The start page is longer: twelve screens of story before the decision record. The button at the top jumps over them.
 - The start page shows a limit for risks. When the assessments are built, they have to let someone set and record one, or this page has to change.
+
+## Added on 2026-12-31: how finely the scenes are drawn
+
+The first version drew fewer pixels after a second of slow frames and never went back, so a computer that was busy while the page loaded stayed blurry. `scene/quality.ts` now measures the usual frame time each second. A slow computer loses the glow first and extra pixels second. It goes below one pixel for each CSS pixel only if the picture would otherwise hardly move. If fewer pixels don't help, or the computer becomes quick again, full quality returns.
