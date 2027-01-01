@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { distanceFor } from "./camera";
 import { readSculpture } from "./sculpture";
 import { DOCUMENTS, documentAt, LAST_CHAPTER, shotAt, tiltAt } from "./story";
 
@@ -48,5 +49,18 @@ describe("the sculpture file", () => {
 
   it("refuses something that is not a sculpture", () => {
     expect(() => readSculpture(new ArrayBuffer(64))).toThrow("sculpture");
+  });
+});
+
+describe("the distance of the camera", () => {
+  it("leaves room for the words in an almost square window, and changes nothing in a wide one", () => {
+    expect(distanceFor(1.78, true, 0.75)).toBe(1);
+    expect(distanceFor(1.3, true, 0.75)).toBeGreaterThan(1.2);
+  });
+
+  it("keeps the raised hand in view when the words are below", () => {
+    for (const aspect of [0.46, 0.7, 1.3]) {
+      expect(distanceFor(aspect, false, 0.75)).toBeGreaterThanOrEqual(1.3);
+    }
   });
 });

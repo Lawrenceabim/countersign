@@ -169,6 +169,11 @@ export function SystemPage() {
                   Update the description
                 </button>
               )}
+              {!system.allowed_actions.includes("edit_system") && (
+                <p className="mt-5 max-w-[52ch] text-stone">
+                  Only the owner or a reviewer can change this system.
+                </p>
+              )}
             </section>
           )}
           <History versions={system.versions} />

@@ -4,6 +4,7 @@ import type { User } from "../api/account";
 import { asApiError } from "../api/client";
 import { myOrganisations, type Organisation } from "../api/organisations";
 import { AccountMenu } from "./AccountMenu";
+import { Copyright } from "./Copyright";
 import { Logo } from "./Logo";
 import { PageHeading } from "./PageHeading";
 import { LoadFailed, SessionGate } from "./SessionGate";
@@ -57,7 +58,7 @@ function Frame({ user, end }: { user: User; end: () => void }) {
   const current = organisations?.find((one) => one.id === id);
 
   return (
-    <div className="min-h-svh bg-umber">
+    <div className="flex min-h-svh flex-col bg-umber">
       <a
         href="#content"
         className="absolute top-2 left-2 z-20 -translate-y-20 bg-bone px-4 py-3 font-semibold text-ink focus:translate-y-0"
@@ -93,7 +94,7 @@ function Frame({ user, end }: { user: User; end: () => void }) {
           />
         </div>
       </header>
-      <main id="content" tabIndex={-1} className="gutter py-10 outline-none lg:py-14">
+      <main id="content" tabIndex={-1} className="gutter grow py-10 outline-none lg:py-14">
         {signedIn ? (
           <SignedInContext value={signedIn}>
             <Outlet />
@@ -102,6 +103,9 @@ function Frame({ user, end }: { user: User; end: () => void }) {
           error && <LoadFailed message={error} onRetry={reload} />
         )}
       </main>
+      <footer className="gutter py-8">
+        <Copyright />
+      </footer>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Copyright } from "../components/Copyright";
 import { DecisionRecord } from "../components/DecisionRecord";
 import { Logo } from "../components/Logo";
 import { RiskPyramid } from "../components/RiskPyramid";
@@ -31,6 +32,36 @@ function Chapter({
   );
 }
 
+const NOW = [
+  ["A register of AI systems", "What each one does, who supplies it, and who looks after it."],
+  ["A history you can trust", "Every change of a description is a new version. Old ones stay."],
+  ["People with clear roles", "Five roles decide who may do what, and who may only read."],
+  ["An audit log", "Who did what and when. Nobody can edit or delete an entry."],
+  ["Separate organisations", "The database itself keeps them apart, not only the program."],
+] as const;
+const NEXT = [
+  ["Reviews and approvals", "Someone else decides, and the decision keeps what it was based on."],
+  ["EU AI Act levels", "Guided questions. A person confirms every answer, never an AI."],
+  ["Safeguards and evidence", "Each safeguard points to the document that proves it."],
+  ["Reopened decisions", "When a fact changes, the approvals that relied on it open again."],
+] as const;
+
+function Steps({ title, steps }: { title: string; steps: readonly (readonly string[])[] }) {
+  return (
+    <div>
+      <h3 className="font-semibold text-xl">{title}</h3>
+      <dl className="mt-5 border-walnut border-t">
+        {steps.map(([name, words]) => (
+          <div key={name} className="border-walnut border-b py-4">
+            <dt className="font-semibold">{name}</dt>
+            <dd className="mt-1 text-stone">{words}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 const loadJustice = () => import("../scene/justice").then((scene) => scene.mountJustice);
 const loadAndroid = () => import("../scene/android").then((scene) => scene.mountAndroid);
 const loadRisks = () => import("../scene/risks").then((scene) => scene.mountRisks);
@@ -56,18 +87,25 @@ export function StartPage() {
             </header>
             <div className="mt-auto max-w-[37rem] pb-10 lg:my-auto lg:pb-28">
               <h1 className="text-[clamp(2.7rem,6vw,5.4rem)]">Every AI system gets a hearing</h1>
-              <p className="mt-5 max-w-[36ch] text-lg text-stone leading-snug lg:mt-7 lg:text-xl">
-                Decide which AI your organisation may use, on what conditions, and prove later why.
+              <p className="mt-5 max-w-[40ch] text-lg text-stone leading-snug lg:mt-7 lg:text-xl">
+                For organisations that use AI, bought or built. Decide which systems you allow and
+                on what conditions, and prove later why.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 lg:mt-9">
                 <a
                   href="#record"
                   className="inline-flex min-h-12 items-center bg-bone px-6 font-semibold text-ink transition-colors hover:bg-white"
                 >
-                  See a decision record
+                  See a sample decision
                 </a>
                 <p className="text-stone">or scroll to follow one case</p>
               </div>
+              <p className="mt-6 text-[15px] text-stone">
+                Countersign is still being built.{" "}
+                <a href="#today" className="text-bone underline underline-offset-4">
+                  See what works today
+                </a>
+              </p>
             </div>
           </div>
           <Chapter title="An AI system asks to be used">
@@ -130,15 +168,16 @@ export function StartPage() {
           </Chapter>
         </ScrollScene>
 
-        <section id="record" className="relative bg-umber">
+        <section id="record" className="relative scroll-mt-4 bg-umber">
           <div className="gutter grid items-center gap-12 py-20 lg:grid-cols-[1fr_1.1fr] lg:gap-20 lg:py-32">
             <div>
               <h2 className="text-[clamp(2.1rem,4.4vw,3.6rem)]">
                 An answer you can show an auditor
               </h2>
               <p className="mt-6 max-w-[44ch] text-lg text-stone">
-                Every decision becomes one page: what was approved, for whom, until when, on which
-                facts, and by whom. Nobody can edit it afterwards. A new decision replaces it.
+                Every decision will become one page: what was approved, for whom, until when, on
+                which facts, and by whom. Nobody will be able to edit it. A new decision replaces it
+                and the old one stays readable.
               </p>
             </div>
             <DecisionRecord />
@@ -151,25 +190,65 @@ export function StartPage() {
             <div className="max-lg:order-first">
               <h2 className="text-[clamp(2.1rem,4.4vw,3.6rem)]">Know where each system stands</h2>
               <p className="mt-6 max-w-[44ch] text-lg text-stone">
-                Each system sits at the highest EU AI Act level that a reviewer has confirmed, next
-                to the article that put it there. Copper means that something is still open. These
-                systems are invented examples.
+                The EU AI Act sorts AI by what it is used for. The more harm a use can do, the more
+                duties come with it, and a few uses are banned.
               </p>
+              <p className="mt-4 max-w-[44ch] text-lg text-stone">
+                Countersign will show each system at the highest level that a reviewer has
+                confirmed, with the article behind it. Copper means that something is still open.
+                These systems are invented.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="today" className="bg-umber">
+          <div className="gutter py-20 lg:py-32">
+            <h2 className="text-[clamp(2.1rem,4.4vw,3.6rem)]">What works today</h2>
+            <p className="mt-6 max-w-[56ch] text-lg text-stone">
+              The story above shows where Countersign is going. It is built in steps, and each step
+              is tested before the next one starts.
+            </p>
+            <div className="mt-12 grid gap-x-20 gap-y-14 lg:grid-cols-2">
+              <Steps title="You can use this now" steps={NOW} />
+              <Steps title="This comes next" steps={NEXT} />
             </div>
           </div>
         </section>
       </main>
 
       <footer className="border-walnut border-t bg-night">
-        <div className="gutter flex flex-wrap items-center justify-between gap-x-10 gap-y-5 py-10 text-[15px] text-stone">
-          <span className="text-bone">
-            <Logo />
-          </span>
-          <p className="max-w-[60ch]">
-            In development. This page describes the planned product. It is not legal advice and does
-            not certify compliance.
-          </p>
-          <ServiceStatus />
+        <div className="gutter grid gap-8 py-12 text-[15px] text-stone md:grid-cols-[1fr_auto] md:gap-x-16">
+          <div>
+            <span className="inline-block text-bone">
+              <Logo />
+            </span>
+            <p className="mt-5 max-w-[60ch]">
+              Countersign gives no legal advice and doesn’t certify compliance. It doesn’t monitor
+              AI models while they run.
+            </p>
+          </div>
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-8 md:flex-col md:items-end">
+            {[
+              ["What works today", "#today"],
+              ["A sample decision", "#record"],
+              ["Sign in", "/organisations"],
+            ].map(([name, address]) => (
+              <a
+                key={name}
+                href={address}
+                className="inline-flex min-h-11 items-center font-semibold text-bone underline-offset-4 hover:underline"
+              >
+                {name}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <div className="gutter pb-10">
+          <div className="flex flex-wrap justify-between gap-x-10 gap-y-3 border-walnut border-t pt-6 text-[15px] text-stone">
+            <Copyright />
+            <ServiceStatus />
+          </div>
         </div>
       </footer>
     </>

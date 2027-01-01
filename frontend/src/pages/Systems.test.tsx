@@ -137,6 +137,7 @@ describe("one system", () => {
     screen.getByText("Before: Acme");
     screen.getByText("After: Globex");
     expect(screen.queryByRole("button", { name: /Update|Change/ })).toBeNull();
+    screen.getByText("Only the owner or a reviewer can change this system.");
     await expectAccessible();
   });
 

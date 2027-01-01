@@ -35,6 +35,9 @@ describe("StartPage", () => {
 
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("gets a hearing");
     await screen.findByText("The service and its database are running.");
+    expect(screen.getByRole("contentinfo").textContent).toContain(
+      "© 2027 · Bimbo Lawrence Damitan · All rights reserved",
+    );
   });
 
   it("says so when the database is down", async () => {
