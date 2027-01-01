@@ -1,5 +1,6 @@
 import { type Classification, levelWords, plainDay, type Suggestion } from "../api/reviews";
 import { Fact } from "./editing";
+import { LevelStack } from "./LevelStack";
 
 /** The level, and who says so. A suggestion always looks like one. */
 export function Levels({ found }: { found: Classification }) {
@@ -7,7 +8,10 @@ export function Levels({ found }: { found: Classification }) {
   const [name, meaning] = levelWords(confirmed?.level ?? found.level);
   return (
     <>
-      <p className="mt-4 text-stone">{confirmed ? "Confirmed level" : "Suggested level"}</p>
+      <div className="mt-6 mb-7">
+        <LevelStack level={confirmed?.level ?? found.level} confirmed={!!confirmed} />
+      </div>
+      <p className="text-stone">{confirmed ? "Confirmed level" : "Suggested level"}</p>
       <p className={`font-display text-2xl ${confirmed ? "" : "text-copper"}`}>{name}</p>
       <p className="mt-1 text-stone">{meaning}</p>
       {confirmed ? (

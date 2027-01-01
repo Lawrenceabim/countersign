@@ -944,6 +944,45 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+    patch:
+      operationId: organisations_reviews_safeguards_partial_update
+      description: Says how several safeguards stand. Their evidence stays as it is.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: review_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetSafeguards'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/organisations/{organisation_id}/reviews/{review_id}/screening:
     put:
       operationId: organisations_reviews_screening_update
@@ -2767,6 +2806,20 @@ components:
       - name
       - note
       - status
+    SafeguardAnswer:
+      type: object
+      properties:
+        control:
+          $ref: '#/components/schemas/ControlEnum'
+        status:
+          $ref: '#/components/schemas/SafeguardStatus'
+        note:
+          type: string
+          maxLength: 2000
+      required:
+      - control
+      - note
+      - status
     SafeguardStatus:
       enum:
       - in_place
@@ -2851,9 +2904,6 @@ components:
       type: object
       description: '`based_on` is the revision that was on the person''s screen.'
       properties:
-        based_on:
-          type: integer
-          minimum: 1
         control:
           $ref: '#/components/schemas/ControlEnum'
         status:
@@ -2861,6 +2911,9 @@ components:
         note:
           type: string
           maxLength: 2000
+        based_on:
+          type: integer
+          minimum: 1
         evidence:
           type: array
           items:
@@ -2871,6 +2924,21 @@ components:
       - evidence
       - note
       - status
+    SetSafeguards:
+      type: object
+      description: Several at once. Each one is named, because there is no status
+        for all of them.
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        safeguards:
+          type: array
+          items:
+            $ref: '#/components/schemas/SafeguardAnswer'
+      required:
+      - based_on
+      - safeguards
     Severity:
       enum:
       - minor

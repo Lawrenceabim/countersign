@@ -23,6 +23,7 @@ import {
   STATES,
   type Step,
   setSafeguard,
+  setSafeguards,
   submitReview,
   withdrawReview,
   writeAnswers,
@@ -36,7 +37,7 @@ import { FormMessage, linkButton, primaryButton, quietButton } from "../componen
 import { Notice } from "../components/Layout";
 import { PageHeading } from "../components/PageHeading";
 import { AnswersForm, NoteForm, RiskForm } from "../components/reviewForms";
-import { SafeguardForm, SafeguardWords } from "../components/Safeguards";
+import { Filled, SafeguardForm, SafeguardsForm, SafeguardWords } from "../components/Safeguards";
 import { ClassifyForm, ScreeningForm } from "../components/screeningForms";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
 
@@ -49,6 +50,7 @@ type Editing =
         | "screening"
         | "classify"
         | "new risk"
+        | "safeguards"
         | "return"
         | "withdraw"
         | "approve"
@@ -132,6 +134,7 @@ export function ReviewPage() {
     setBusy(false);
   }
   const form = { review, reload, onCancel: close };
+  const left = leftOf(review);
 
   return (
     <>
@@ -206,7 +209,7 @@ export function ReviewPage() {
           ) : (
             <section>
               <h2 className="text-3xl">{STATES[review.state]}</h2>
-              <Situation review={review} />
+              <Situation review={review} onOpen={offers("edit") ? edit : undefined} />
               <FormMessage>{problem}</FormMessage>
               {offers("submit") && (
                 <button
@@ -342,16 +345,45 @@ export function ReviewPage() {
               )}
             </section>
           )}
-          {review.safeguards.length > 0 && (
+          {editing?.what === "safeguards" ? (
+            <SafeguardsForm
+              {...form}
+              send={(safeguards, based_on) => setSafeguards(ids, { safeguards, based_on })}
+              onSaved={saved("Saved the safeguards.")}
+            />
+          ) : review.safeguards.length > 0 ? (
             <section>
               <h2 className="text-3xl">Safeguards</h2>
               <p className="mt-2 text-stone">
                 The answers about the EU AI Act decide which ones are asked for. What each one helps
                 to address is our own reading.
               </p>
-              <ul className="mt-5 border-walnut border-t">
+              {left > 0 && (
+                <div className="mt-5">
+                  <Filled
+                    count={review.safeguards.length - left}
+                    of={review.safeguards.length}
+                    words="filled in"
+                  />
+                </div>
+              )}
+              {offers("edit") && left > 1 && (
+                <button
+                  type="button"
+                  className={`mt-5 ${primaryButton}`}
+                  onClick={() => edit({ what: "safeguards" })}
+                >
+                  Fill in {left} on one page
+                </button>
+              )}
+              <ul className="mt-6 border-walnut border-t">
                 {review.safeguards.map((one) => (
-                  <li key={one.id} className="border-walnut border-b py-5">
+                  <li
+                    key={one.id}
+                    className={`border-walnut border-b ${
+                      one.status || editing ? "py-5" : "flex items-center gap-6 py-2"
+                    }`}
+                  >
                     {editing?.what === "safeguard" && editing.of === one.id ? (
                       <SafeguardForm
                         {...form}
@@ -380,7 +412,7 @@ export function ReviewPage() {
                 ))}
               </ul>
             </section>
-          )}
+          ) : null}
           <section>
             <h2 className="text-3xl">Risks</h2>
             {review.risks.length === 0 && editing?.what !== "new risk" && (
@@ -485,7 +517,7 @@ export function ReviewPage() {
 }
 
 /** What is going on, and what this person or somebody else has to do next. */
-function Situation({ review }: { review: Review }) {
+function Situation({ review, onOpen }: { review: Review; onOpen?: (what: Editing) => void }) {
   const { id, allowed_actions } = useOrganisation();
   const last = review.steps[0];
   const owner = review.owner?.name;
@@ -542,13 +574,17 @@ function Situation({ review }: { review: Review }) {
           <ul className="mt-2 grid gap-1 text-copper">
             {review.missing.map((part) => (
               <li key={part}>
-                {part === "risks"
-                  ? "At least one risk"
-                  : part === "safeguards"
-                    ? safeguardsLeft(review)
-                    : part === "screening"
-                      ? "All questions about the EU AI Act"
-                      : QUESTIONS[part][0]}
+                {onOpen ? (
+                  <button
+                    type="button"
+                    className={`${linkButton} text-left`}
+                    onClick={() => onOpen(formFor(part, review))}
+                  >
+                    {stillNeeded(part, review)}
+                  </button>
+                ) : (
+                  stillNeeded(part, review)
+                )}
               </li>
             ))}
           </ul>
@@ -564,10 +600,27 @@ function Situation({ review }: { review: Review }) {
   );
 }
 
-const safeguardsLeft = ({ safeguards }: Review) => {
-  const left = safeguards.filter((one) => !one.status).length;
-  return left ? `${left} of ${safeguards.length} safeguards` : "The safeguards";
-};
+const leftOf = ({ safeguards }: Review) => safeguards.filter((one) => !one.status).length;
+
+type Missing = Review["missing"][number];
+function stillNeeded(part: Missing, review: Review): string {
+  if (part === "risks") return "At least one risk";
+  if (part === "screening") return "All questions about the EU AI Act";
+  if (part !== "safeguards") return QUESTIONS[part][0];
+  // Not "10 of 13": people read that as 10 that are done.
+  const left = leftOf(review);
+  return `${left} ${left === 1 ? "safeguard" : "safeguards"} still to fill in`;
+}
+/** The form where somebody fills in what is missing. */
+function formFor(part: Missing, { safeguards }: Review): Editing {
+  if (part === "risks") return { what: "new risk" };
+  if (part === "screening") return { what: "screening" };
+  if (part !== "safeguards") return { what: "answers" };
+  const empty = safeguards.filter((one) => !one.status);
+  return empty.length === 1 && empty[0]
+    ? { what: "safeguard", of: empty[0].id }
+    : { what: "safeguards" };
+}
 
 /** What the level means for the next step. */
 function levelStep({ classification: found }: Review): string {

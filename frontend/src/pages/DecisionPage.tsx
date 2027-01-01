@@ -16,6 +16,7 @@ import {
 import { ALL_PARTS, PARTS, STAGES } from "../api/systems";
 import { FormMessage, linkButton, primaryButton } from "../components/form";
 import { Notice } from "../components/Layout";
+import { LevelStack } from "../components/LevelStack";
 import { PageHeading } from "../components/PageHeading";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
 
@@ -195,6 +196,9 @@ function ActPart({ found }: { found: NonNullable<DecisionRecord["basis"]["classi
           <p className="text-lg">
             {LEVEL[confirmed.level][0]}, confirmed by {confirmed.by} on {at(confirmed.at)}.
           </p>
+          <div className="my-5 break-inside-avoid">
+            <LevelStack paper confirmed level={confirmed.level} />
+          </div>
           {confirmed.level !== found.level && (
             <p>Countersign had suggested: {levelWords(found.level)[0]}.</p>
           )}

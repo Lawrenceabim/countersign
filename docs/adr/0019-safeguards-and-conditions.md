@@ -12,6 +12,7 @@ A level under the EU AI Act says which duties apply, but not whether anyone does
 - **A list of 17 safeguards in code,** in `backend/apps/classification/controls.py`. Most belong to a duty of the EU AI Act, so the answers decide which ones are asked for. Three are asked for every system. They come from the NIST AI Risk Management Framework, which is voluntary, and the page says so.
 - **"Helps address" is the strongest claim.** Which safeguard belongs to which text is our own reading. Countersign never says "compliant".
 - **The owner gives each one a status:** in place, planned, missing or not needed. "Not needed" wants a reason. A review can't be sent while one is empty, but a gap is a valid answer.
+- **The empty ones can be filled in on one page with one save,** because a high-risk system has 13. Nothing is chosen beforehand and there is no button for all of them: each status is a statement of the owner, and the audit log has an entry for each. Evidence comes afterwards, one by one.
 - **Evidence is a link with a name,** to http or https only, because other people click on it. "In place" without a link is allowed and is shown to everyone as "No evidence provided".
 - **An unclear level asks for as much as high risk.** If a reviewer confirms a stricter level than the rules suggested, the approval has to wait until the owner has filled in the rest.
 - **An approval needs a condition for each gap:** what has to happen, who does it and until when. The approver can add others. They are part of the frozen record.

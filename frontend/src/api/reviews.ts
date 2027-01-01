@@ -118,6 +118,11 @@ export const classify = (ids: Ids, body: Based<{ level: Level; reason: string }>
 export type SafeguardWords = Pick<Safeguard, "note" | "evidence"> & { status: SafeguardStatus };
 export const setSafeguard = (ids: Ids, body: Based<SafeguardWords & { control: string }>) =>
   call("put", `${ONE}/safeguards`, { ids, body: body as Schemas["SetSafeguard"] });
+/** Several at once. The evidence stays as it is. */
+export const setSafeguards = (
+  ids: Ids,
+  body: Based<{ safeguards: { control: string; status: SafeguardStatus; note: string }[] }>,
+) => call("patch", `${ONE}/safeguards`, { ids, body: body as Schemas["SetSafeguards"] });
 export const openConditions = (organisation_id: string) =>
   call("get", "/api/v1/organisations/{organisation_id}/conditions", { ids: { organisation_id } });
 export const completeCondition = (

@@ -24,7 +24,7 @@ export function RolePicker({
           <label key={role} className="flex min-h-11 cursor-pointer items-start gap-3 py-2">
             <input
               type="checkbox"
-              className="mt-1 size-5 shrink-0 accent-bone"
+              className="choice"
               checked={roles.includes(role)}
               onChange={() => onChange(toggle(roles, role))}
             />
