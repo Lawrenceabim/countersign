@@ -385,6 +385,252 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/systems:
+    get:
+      operationId: organisations_systems_list
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SystemRow'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      operationId: organisations_systems_create
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+        required: true
+      security:
+      - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/System'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/systems/{system_id}:
+    get:
+      operationId: organisations_systems_retrieve
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: system_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/System'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      operationId: organisations_systems_update
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: system_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Facts'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/System'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/systems/{system_id}/owner:
+    put:
+      operationId: organisations_systems_owner_update
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: system_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assign'
+        required: true
+      security:
+      - session: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/System'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/organisations/{organisation_id}/systems/{system_id}/versions:
+    post:
+      operationId: organisations_systems_versions_create
+      description: |-
+        Base for everything inside one organisation. Its address has `organisation_id`.
+
+        Someone who isn't a member gets 404, the same as for an organisation that doesn't exist.
+        From there on, the database shows only the rows of this organisation.
+        A method that isn't in `actions` is refused, so a forgotten rule can't open anything.
+      parameters:
+      - in: path
+        name: organisation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: system_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - organisations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Describe'
+        required: true
+      security:
+      - session: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/System'
+          description: ''
+        default:
+          description: An error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/session:
     get:
       operationId: session_retrieve
@@ -495,6 +741,7 @@ components:
       - view
       - register_system
       - edit_system
+      - assign_owner
       - update_control
       - submit_review
       - confirm_classification
@@ -508,6 +755,17 @@ components:
       - ok
       - unavailable
       type: string
+    Assign:
+      type: object
+      description: Without a member, the system has no owner.
+      properties:
+        owner_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      required:
+      - owner_id
     AuditEvent:
       type: object
       properties:
@@ -568,6 +826,43 @@ components:
       required:
       - events
       - has_older
+    Describe:
+      type: object
+      description: '`based_on` is the version that the person saw while writing.'
+      properties:
+        based_on:
+          type: integer
+          minimum: 1
+        reason:
+          type: string
+          maxLength: 300
+        purpose:
+          type: string
+          maxLength: 2000
+        vendor:
+          type: string
+          maxLength: 200
+        model:
+          type: string
+          maxLength: 200
+        data_used:
+          type: string
+          maxLength: 1000
+        people:
+          type: string
+          maxLength: 1000
+        regions:
+          type: string
+          maxLength: 300
+      required:
+      - based_on
+      - data_used
+      - model
+      - people
+      - purpose
+      - reason
+      - regions
+      - vendor
     Ended:
       type: object
       properties:
@@ -575,6 +870,23 @@ components:
           type: integer
       required:
       - ended
+    Facts:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        in_use_since:
+          type:
+          - string
+          - 'null'
+          format: date
+      required:
+      - in_use_since
+      - name
+      - stage
     Health:
       type: object
       properties:
@@ -704,6 +1016,18 @@ components:
       - id
       - name
       - roles
+    Owner:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+      required:
+      - id
+      - name
     PasswordChange:
       type: object
       properties:
@@ -749,6 +1073,53 @@ components:
       - has_account
       - organisation
       - roles
+    Register:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        in_use_since:
+          type:
+          - string
+          - 'null'
+          format: date
+        owner_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        purpose:
+          type: string
+          maxLength: 2000
+        vendor:
+          type: string
+          maxLength: 200
+        model:
+          type: string
+          maxLength: 200
+        data_used:
+          type: string
+          maxLength: 1000
+        people:
+          type: string
+          maxLength: 1000
+        regions:
+          type: string
+          maxLength: 300
+      required:
+      - data_used
+      - in_use_since
+      - model
+      - name
+      - owner_id
+      - people
+      - purpose
+      - regions
+      - stage
+      - vendor
     Role:
       enum:
       - contributor
@@ -796,6 +1167,83 @@ components:
           $ref: '#/components/schemas/User'
       required:
       - user
+    StageEnum:
+      enum:
+      - idea
+      - acquiring
+      - in_use
+      - retired
+      type: string
+    System:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        stage:
+          allOf:
+          - $ref: '#/components/schemas/StageEnum'
+          readOnly: true
+        in_use_since:
+          type:
+          - string
+          - 'null'
+          format: date
+          readOnly: true
+        owner:
+          oneOf:
+          - $ref: '#/components/schemas/Owner'
+          - type: 'null'
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Version'
+          readOnly: true
+        allowed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Action'
+          readOnly: true
+      required:
+      - allowed_actions
+      - id
+      - in_use_since
+      - name
+      - owner
+      - stage
+      - versions
+    SystemRow:
+      type: object
+      description: A system in the list.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        stage:
+          $ref: '#/components/schemas/StageEnum'
+        owner:
+          oneOf:
+          - $ref: '#/components/schemas/Owner'
+          - type: 'null'
+        vendor:
+          type: string
+        version:
+          type: integer
+      required:
+      - id
+      - name
+      - owner
+      - stage
+      - vendor
+      - version
     Token:
       type: object
       properties:
@@ -822,6 +1270,50 @@ components:
       - email
       - id
       - name
+    Version:
+      type: object
+      properties:
+        number:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        created_by:
+          type: string
+        reason:
+          type: string
+          readOnly: true
+        purpose:
+          type: string
+          readOnly: true
+        vendor:
+          type: string
+          readOnly: true
+        model:
+          type: string
+          readOnly: true
+        data_used:
+          type: string
+          readOnly: true
+        people:
+          type: string
+          readOnly: true
+        regions:
+          type: string
+          readOnly: true
+      required:
+      - created_at
+      - created_by
+      - data_used
+      - model
+      - number
+      - people
+      - purpose
+      - reason
+      - regions
+      - vendor
     Problem:
       type: object
       required:

@@ -255,6 +255,10 @@ def test_paging_shows_every_event_once(
 def test_an_event_name_is_never_changed() -> None:
     """Old events keep their names for good. Add a new name here, but never edit one."""
     assert {event.value for event in services.Event} == {
+        "system.registered",
+        "system.changed",
+        "system.owner_changed",
+        "system.described",
         "organisation.created",
         "invitation.created",
         "invitation.withdrawn",

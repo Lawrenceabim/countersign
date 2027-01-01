@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.audit.models import AuditEvent
+from apps.registry.models import AISystem
 from apps.tenancy.models import Invitation, Membership, Organisation
 from apps.tenancy.permissions import Role
 from apps.tenancy.services import Refused, create_organisation, remove_member
@@ -69,7 +70,7 @@ def routes(patterns: Any = None, start: str = "/") -> Iterator[str]:
 
 
 def fill(route: str, **ids: Any) -> str:
-    for part in ("organisation_id", "member_id", "invitation_id"):
+    for part in ("organisation_id", "member_id", "invitation_id", "system_id"):
         route = route.replace(f"<uuid:{part}>", str(ids.get(part, uuid4())))
     assert "<" not in route, f"Teach this test about the new part in {route}"
     return route
@@ -104,7 +105,8 @@ def test_another_organisation_looks_as_if_it_did_not_exist(
     )
     create_organisation("Elsewhere", person("Eve"))
     eve = client_of(User.objects.get(email="eve@example.com"))
-    ids = {"member_id": admin.pk, "invitation_id": invitation.pk}
+    system = AISystem.objects.create(organisation=org, name="Chatbot", stage="in_use")
+    ids = {"member_id": admin.pk, "invitation_id": invitation.pk, "system_id": system.pk}
     scoped = [route for route in routes() if "<uuid:organisation_id>" in route]
     assert len(scoped) >= 4
 
@@ -128,6 +130,12 @@ def test_records_of_another_organisation_are_not_found_from_your_own(admin: Memb
     assert send(eve, "patch", path, {"roles": ["auditor"]}).status_code == 404
     admin.refresh_from_db()
     assert admin.roles == ["admin"]
+    system = AISystem.objects.create(
+        organisation=admin.organisation, name="Chatbot", stage="in_use"
+    )
+    path = f"organisations/{other.pk}/systems/{system.pk}"
+    assert send(eve, "get", path).status_code == 404
+    assert send(eve, "put", f"{path}/owner", {"owner_id": None}).status_code == 404
 
 
 def test_a_person_sees_only_their_own_organisations(org: Organisation, admin: Membership) -> None:

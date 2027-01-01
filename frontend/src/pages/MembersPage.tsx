@@ -12,7 +12,7 @@ import {
   roleNames,
   withdraw,
 } from "../api/organisations";
-import { Field, FormMessage, primaryButton, quietButton } from "../components/form";
+import { Field, FormMessage, linkButton, primaryButton, quietButton } from "../components/form";
 import { PageHeading } from "../components/PageHeading";
 import { RolePicker } from "../components/RolePicker";
 import { useOrganisation, useSignedIn } from "../components/signedIn";
@@ -113,9 +113,6 @@ export function MembersPage() {
     </>
   );
 }
-
-const linkButton =
-  "inline-flex min-h-11 items-center font-semibold underline underline-offset-4 disabled:opacity-60";
 
 function MemberRow({
   member,

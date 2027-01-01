@@ -22,6 +22,8 @@ const member = (name: string) => ({
 const signedIn = (...organisations: unknown[]): Record<string, Answer> => ({
   "GET session": [200, { user: ADA }],
   "GET organisations": [200, organisations],
+  "GET organisations/o1/systems": [200, []],
+  "GET organisations/o2/systems": [200, []],
   "GET organisations/o1/members": [200, [member("Nora")]],
   "GET organisations/o2/members": [200, [member("Carl")]],
   "GET organisations/o1/audit-events": [200, { events: [], has_older: false }],
@@ -38,7 +40,7 @@ describe("arriving", () => {
   it("leads someone with one organisation straight to it", async () => {
     api(signedIn(NORTHWIND));
     show("/organisations");
-    await screen.findByText("Nora");
+    await screen.findByText(/Nothing is registered yet/);
   });
 
   it("lets someone with several choose", async () => {
@@ -73,7 +75,10 @@ describe("the pages of an organisation", () => {
     api(signedIn(NORTHWIND, CONTOSO));
     show("/organisations/o2");
     const pages = within(await screen.findByRole("navigation", { name: "Contoso" }));
-    expect(pages.getAllByRole("link").map((link) => link.textContent)).toEqual(["Members"]);
+    expect(pages.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "AI systems",
+      "Members",
+    ]);
   });
 
   it("change without loading the session again, and the title takes the focus", async () => {
@@ -121,7 +126,8 @@ describe("the account menu", () => {
     expect(current.getAttribute("aria-current")).toBe("true");
     fireEvent.click(screen.getByRole("link", { name: "Contoso" }));
     expect(screen.queryByText("Nora")).toBeNull();
-    await screen.findByText("Carl");
+    await screen.findByText("Contoso", { selector: "main *" });
+    await screen.findByText(/Nothing is registered yet/);
     expect((await menuButton()).getAttribute("aria-expanded")).toBe("false");
   });
 
